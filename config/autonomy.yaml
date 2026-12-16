@@ -52,7 +52,7 @@ actions:
     level: augmentation
     approvers: [project_manager, pmo]
     outbound: true
-    description: Envoyer un message hors de Boussole
+    description: Envoyer un message hors de Z12 PM
   change_budget:
     class: irreversible
     level: augmentation

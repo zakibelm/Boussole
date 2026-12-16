@@ -31,7 +31,7 @@ class OpenRouterGateway:
         self._rate = usd_to_cad
         self._client = httpx.Client(
             base_url=BASE_URL,
-            headers={"Authorization": f"Bearer {api_key}", "X-Title": "Boussole"},
+            headers={"Authorization": f"Bearer {api_key}", "X-Title": "Z12 PM"},
             transport=transport,
             timeout=timeout_s,
         )

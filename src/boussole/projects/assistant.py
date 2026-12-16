@@ -150,10 +150,10 @@ class ProjectAssistant:
         )
 
     def context(self, project_id: uuid.UUID) -> str:
-        """Fiche et chiffres du tableau de bord : des données, calculées par Boussole."""
+        """Fiche et chiffres du tableau de bord : des données, calculées par Z12 PM."""
         card = self.projects.get(project_id).card()
         facts = self.projects.dashboard(project_id, date.today()).summary()
-        return f"{card}\n\nDonnées du projet (calculées par Boussole) :\n{facts}"
+        return f"{card}\n\nDonnées du projet (calculées par Z12 PM) :\n{facts}"
 
     def _signed(
         self,

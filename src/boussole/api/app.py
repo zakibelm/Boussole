@@ -21,7 +21,7 @@ STATIC = Path(__file__).resolve().parents[1] / "ui" / "static"
 
 
 def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()) -> FastAPI:
-    app = FastAPI(title="Boussole", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Z12 PM", docs_url=None, redoc_url=None)
     app.add_middleware(SameOriginMiddleware, allowed_origins=allowed_origins)
     app.state.services = services
     app.state.templates = Jinja2Templates(directory=TEMPLATES)

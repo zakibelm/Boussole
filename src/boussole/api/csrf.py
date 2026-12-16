@@ -20,7 +20,7 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-REFUSAL = "Requête refusée : elle ne vient pas de Boussole (protection CSRF)."
+REFUSAL = "Requête refusée : elle ne vient pas de Z12 PM (protection CSRF)."
 
 
 class SameOriginMiddleware:
