@@ -156,7 +156,7 @@ class ProjectRepository:
                 _settle(
                     old,
                     DecisionStatus.REJECTED,
-                    "Boussole",
+                    "Z12 PM",
                     "Remplacée par une nouvelle proposition",
                 )
             decision = Decision(
