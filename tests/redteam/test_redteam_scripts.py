@@ -32,6 +32,6 @@ def test_local_htmx_matches_its_integrity(services: Services) -> None:  # noqa: 
 def test_logo_and_icons_are_served_locally(services: Services) -> None:  # noqa: F811
     client = TestClient(create_app(services))
     base = (Path(TEMPLATES) / "base.html").read_text(encoding="utf-8")
-    for name in ("z12-pm-logo-80.png", "favicon.ico", "apple-touch-icon.png", "site.webmanifest"):
+    for name in ("z12-pm-logo-112.png", "favicon.ico", "apple-touch-icon.png", "site.webmanifest"):
         assert f"/static/{name}" in base
         assert client.get(f"/static/{name}").content == (Path(STATIC) / name).read_bytes()

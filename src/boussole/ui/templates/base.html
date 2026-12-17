@@ -27,8 +27,8 @@
            font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
     header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 24px;
              display: flex; align-items: center; gap: 12px; }
-    header .logo { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; }
-    header .logo img { width: 40px; height: 40px; }
+    header .logo { display: flex; align-items: center; }
+    header .logo img { width: 56px; height: 56px; }
     header nav { margin-left: auto; color: var(--muted); font-size: 14px; }
     main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
     h1 { font-size: 24px; margin: 0 0 4px; }
@@ -91,7 +91,7 @@
   </style>
 </head>
 <body>
-  <header><span class="logo"><img src="/static/z12-pm-logo-80.png" alt="" width="40" height="40">Z12 PM</span><nav><a href="/projects">Projets</a><a href="/settings">Paramètres</a>Opérateur : {{ operator }}</nav></header>
+  <header><span class="logo"><img src="/static/z12-pm-logo-112.png" alt="Z12 PM" width="56" height="56"></span><nav><a href="/projects">Projets</a><a href="/settings">Paramètres</a>Opérateur : {{ operator }}</nav></header>
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>
