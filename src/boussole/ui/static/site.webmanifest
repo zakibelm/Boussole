@@ -1,0 +1,18 @@
+{
+  "name": "Z12 PM",
+  "short_name": "Z12 PM",
+  "start_url": "/projects",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/static/z12-pm-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/z12-pm-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
