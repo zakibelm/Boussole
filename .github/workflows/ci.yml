@@ -110,10 +110,12 @@ jobs:
           test "$(docker exec bs id -u)" = 10001
       - name: Configuration nginx validée par nginx 1.24 (version du VPS)
         run: |
-          le=/tmp/le && mkdir -p $le/live/boussole.optigenius.pro
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=boussole.optigenius.pro \
-            -keyout $le/live/boussole.optigenius.pro/privkey.pem \
-            -out $le/live/boussole.optigenius.pro/fullchain.pem 2>/dev/null
+          le=/tmp/le
+          for host in boussole.optigenius.pro pm.z12.agency; do
+            mkdir -p $le/live/$host
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=$host \
+              -keyout $le/live/$host/privkey.pem -out $le/live/$host/fullchain.pem 2>/dev/null
+          done
           openssl dhparam -dsaparam -out $le/ssl-dhparams.pem 2048 2>/dev/null
           printf '%s\n' 'ssl_session_cache shared:le_nginx_SSL:10m;' 'ssl_session_timeout 1440m;' \
             'ssl_session_tickets off;' 'ssl_protocols TLSv1.2 TLSv1.3;' \
@@ -121,6 +123,7 @@ jobs:
           touch /tmp/htpasswd-boussole
           docker run --rm \
             -v "$PWD/infra/deploy/nginx/boussole.conf:/etc/nginx/conf.d/boussole.conf:ro" \
+            -v "$PWD/infra/deploy/nginx/pm.conf:/etc/nginx/conf.d/pm.conf:ro" \
             -v "$le:/etc/letsencrypt:ro" \
             -v /tmp/htpasswd-boussole:/etc/nginx/.htpasswd-boussole:ro \
             nginx:1.24 nginx -t

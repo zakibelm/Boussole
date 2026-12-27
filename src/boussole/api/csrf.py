@@ -20,6 +20,8 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+HEALTH = "/health"
+WRONG_HOST = "Adresse inconnue de Z12 PM."
 REFUSAL = "Requête refusée : elle ne vient pas de Z12 PM (protection CSRF)."
 
 
@@ -48,6 +50,28 @@ class SameOriginMiddleware:
         # l'origine publique est déclarée dans BOUSSOLE_ALLOWED_ORIGINS.
         hosts = {(headers.get("host") or "").lower()} | self._allowed
         return _netloc(origin) in hosts - {""}
+
+
+class KnownHostMiddleware:
+    """N'accepte que les adresses publiques déclarées (BOUSSOLE_ALLOWED_ORIGINS).
+
+    L'identité vient d'un en-tête posé par nginx. Un autre site du même serveur, relié
+    par erreur au port de Boussole, laisserait le visiteur choisir son identité : il se
+    présente avec sa propre adresse, donc il est refusé. Seule la sonde de santé, sans
+    donnée, répond à toute adresse.
+    """
+
+    def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
+        self._app = app
+        self._hosts = {_netloc(o) for o in origins}
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] != HEALTH:
+            sent = [v.decode("latin-1").lower() for k, v in scope["headers"] if k == b"host"]
+            if len(sent) != 1 or sent[0] not in self._hosts:
+                await PlainTextResponse(WRONG_HOST, status_code=421)(scope, receive, send)
+                return
+        await self._app(scope, receive, send)
 
 
 def _netloc(url: str) -> str:

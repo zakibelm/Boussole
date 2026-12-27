@@ -39,6 +39,8 @@ from boussole.projects.repository import ProjectRepository
 MODELS_TTL_S = 3600
 # Durée pendant laquelle une proposition du raffineur peut être acceptée telle quelle
 PROPOSAL_TTL_S = 3600
+# Rôle d'un compte authentifié mais absent de BOUSSOLE_ROLES : lecture seule
+OBSERVER = "observer"
 # Parties du livre sur le choix de l'approche, pour la proposition du sélecteur
 INTAKE_PARTS = ("standard.approaches", "guide.tailoring")
 
@@ -109,7 +111,7 @@ class Services:
         """Avec des comptes nginx, un compte sans rôle déclaré ne peut rien valider."""
         if not self.trust_proxy_user:
             return self.default_role
-        return self.roles.get(self.operator_for(request), "observer")
+        return self.roles.get(self.operator_for(request), OBSERVER)
 
     def gateway(self) -> OpenRouterGateway | None:
         key = self.secrets.get(OPENROUTER_KEY)
