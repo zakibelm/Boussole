@@ -153,5 +153,30 @@ serveur relié par erreur au port 8000 ne puisse pas choisir l'identité du visi
 ## Sauvegardes
 
 `infra/deploy/backup.sh` (avant chaque déploiement et chaque nuit) : base SQLite cohérente,
-coffre, index RAG; 14 jours dans `/var/backups/boussole`. Le coffre y est en clair :
-copier régulièrement ce dossier **hors du serveur, chiffré**.
+coffre, index RAG; 14 jours dans `/var/backups/boussole`.
+
+`infra/deploy/offsite.sh` (chaque nuit à 2 h 30 UTC) envoie la dernière sauvegarde vers
+Google Drive, **chiffrée avant l'envoi**, la retélécharge pour la comparer, puis garde 30
+jours. Suivi : `tail /var/log/boussole/offsite.log`. Hostinger garde en plus une image
+hebdomadaire du VPS entier.
+
+**Sans les deux mots de passe de chiffrement, ces copies sont illisibles.** Ils sont dans
+`/root/.config/rclone/rclone.conf`, donc perdus avec le serveur : en garder une copie dans
+un gestionnaire de mots de passe (lignes `password` et `password2` de
+`rclone config show offsite-crypt`).
+
+### Essai de restauration (à refaire chaque trimestre)
+
+```bash
+R="$(sed -n 's/^BOUSSOLE_OFFSITE_REMOTE=//p' /srv/boussole/boussole.env)"
+S="$(rclone lsf "$R" --dirs-only | sort | tail -n 1)"
+T="$(mktemp -d /root/essai-restauration.XXXX)" && mkdir "$T/data"
+rclone copy "$R$S" "$T"
+mv "$T/boussole.db" "$T/data/" && tar -C "$T" -xzf "$T/secrets.tgz" && tar -C "$T/data" -xzf "$T/index.tgz"
+chown -R 10001:10001 "$T/data" "$T/secrets"
+docker run --rm --network none -v "$T/data:/app/data/local" -v "$T/secrets:/app/secrets" \
+  "boussole:$(cat /srv/boussole/current_tag)" python -m boussole.platform.audit.cli verify
+rm -rf "$T"
+```
+
+Attendu : « Journal intègre ».

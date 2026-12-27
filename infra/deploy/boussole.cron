@@ -1,4 +1,4 @@
-# /etc/cron.d/boussole : sauvegarde et ancre du journal, chaque jour (UTC).
+# /etc/cron.d/boussole : sauvegarde, ancre du journal et copie hors serveur, chaque jour (UTC).
 #
 # L'ancre part hors du serveur par infra/anchor-cron.sh (POST HTTPS vers
 # BOUSSOLE_ANCHOR_URL, jeton BOUSSOLE_ANCHOR_TOKEN dans le corps, tous deux lus dans
@@ -12,3 +12,4 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 0 2 * * * root /opt/boussole/src/infra/deploy/backup.sh >> /var/log/boussole/backup.log 2>&1
 15 2 * * * root set -o pipefail; /opt/boussole/src/infra/anchor-cron.sh 2>&1 | tee -a /var/log/boussole/anchors.log
+30 2 * * * root /opt/boussole/src/infra/deploy/offsite.sh >> /var/log/boussole/offsite.log 2>&1 || logger -p user.err -t boussole 'copie hors serveur en échec, voir /var/log/boussole/offsite.log'
