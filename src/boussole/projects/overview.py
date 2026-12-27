@@ -19,7 +19,8 @@ class Health(StrEnum):
     LATE = "en retard"
     WATCH = "à surveiller"
     MISSING = "données manquantes"
-    GOOD = "va bien"
+    RUNNING = "en cours"
+    FINISHED = "terminé"
 
 
 _ORDER = list(Health)
@@ -103,7 +104,9 @@ def _health(board: Dashboard, stopped: ObstacleView | None) -> tuple[Health, str
         return Health.WATCH, watch
     if not board.tasks_kept:
         return Health.MISSING, "Aucune action saisie"
-    return Health.GOOD, "Aucun retard, obstacle ou risque critique"
+    if board.progress_pct == 100:
+        return Health.FINISHED, "Toutes les actions sont terminées"
+    return Health.RUNNING, "Aucun retard ni obstacle signalé"
 
 
 def _watch(board: Dashboard) -> str:

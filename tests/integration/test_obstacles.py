@@ -233,7 +233,7 @@ def test_health_gives_the_worst_state_and_its_reason(sessions: sessionmaker[Sess
         session.add(Deliverable(project_id=pid, name="L", due_date=today + timedelta(days=1)))
         line = BudgetLine(project_id=pid, category="X", planned_cad=Decimal(100))
         session.add(line)
-    assert health(pid)[0] is Health.GOOD
+    assert health(pid)[0] is Health.FINISHED
     with sessions.begin() as session:
         session.get_one(BudgetLine, line.id).actual_cad = Decimal(150)
     assert health(pid) == (Health.WATCH, "Budget dépassé (150 %)")

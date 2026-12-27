@@ -42,7 +42,7 @@
     <tbody>
     {% for l in overview.lines %}
       <tr><td><a href="/projects/{{ l.project.id }}">{{ l.project.name }}</a></td>
-          <td><span class="badge {{ 'badge-alert' if l.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if l.health.name == 'GOOD' else '' }}">{{ l.health.value }}</span></td>
+          <td><span class="badge {{ 'badge-alert' if l.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if l.health.name == 'FINISHED' else '' }}">{{ l.health.value }}</span></td>
           <td>{{ l.reason }}</td>
           <td class="date">{% if l.board.progress_pct is not none %}<div class="meter"><span style="width:{{ l.board.progress_pct }}%"></span></div>{{ l.board.progress_pct }} % ({{ l.board.tasks_done }} / {{ l.board.tasks_kept }}){% else %}manquant{% endif %}</td>
           <td>{{ l.next_action or '—' }}</td></tr>
