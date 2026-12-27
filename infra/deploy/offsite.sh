@@ -21,7 +21,8 @@ if [ -z "$remote" ]; then
 fi
 # Le coffre des clés est dans la sauvegarde : jamais vers une destination en clair.
 name="${remote%%[,:]*}"
-if ! rclone config show "$name" 2>/dev/null | grep -qx 'type = crypt'; then
+settings="$(rclone config show "$name" 2>/dev/null || true)"
+if ! grep -qx 'type = crypt' <<< "$settings"; then
     echo "ERREUR : la destination « $name » n'est pas chiffrée (type crypt exigé)." >&2
     exit 3
 fi
