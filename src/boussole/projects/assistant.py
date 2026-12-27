@@ -21,6 +21,7 @@ from boussole.projects.lifecycle import ProjectDesk
 from boussole.projects.obstacles import ObstacleDesk
 from boussole.projects.repository import APPROACH_LABELS, ProjectRepository
 from boussole.projects.tasks import TaskDesk
+from boussole.projects.time_spent import TimeDesk
 
 SELECTOR = "selector"
 RECOMMEND = "recommend_approach"
@@ -84,6 +85,7 @@ class ProjectAssistant:
         self.obstacles = ObstacleDesk(projects.obstacles, gate)
         self.tasks = TaskDesk(projects.tasks, gate)
         self.costs = CostDesk(projects.costs, gate)
+        self.time = TimeDesk(projects.time, gate)
         self.lifecycle = ProjectDesk(projects, gate)
         self._gate = gate
         self._answerer = answerer

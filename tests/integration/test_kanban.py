@@ -23,6 +23,7 @@ from boussole.platform.secrets import InMemorySecretStore
 from boussole.projects import load
 from boussole.projects.assistant import ProjectAssistant
 from boussole.projects.load import ProjectsFile, load_projects
+from boussole.projects.obstacles import NewObstacle
 from boussole.projects.overview import Health, build_overview
 from boussole.projects.repository import ProjectRepository
 from boussole.projects.tasks import TaskRefusedError
@@ -136,20 +137,44 @@ def test_writes_are_signed_and_logged_without_the_text(
 def test_kanban_pages(
     client: TestClient, assistant: ProjectAssistant, project_id: uuid.UUID
 ) -> None:
-    form = {"project_id": str(project_id), "title": "<b>Déployer</b>", "back": "project"}
+    url = f"/projects/{project_id}"
+    form = {"project_id": str(project_id), "title": "<b>Déployer</b>"}
     added = client.post("/kanban", data=form, follow_redirects=False)
-    assert added.headers["location"] == f"/projects/{project_id}#kanban"
+    assert added.headers["location"] == f"{url}#kanban"
     task = assistant.projects.tasks.list(project_id)[0]
-    for url in ("/kanban", f"/kanban?project={project_id}", f"/projects/{project_id}"):
-        page = client.get(url).text
-        assert "&lt;b&gt;Déployer" in page and "<b>Déployer" not in page and "Commencer" in page
-    data = {"seen": "todo", "to": "done", "back": "https://piege.example"}
-    moved = client.post(f"/kanban/{task.id}", data=data, follow_redirects=False)
-    assert moved.headers["location"] == f"/kanban?project={project_id}"
-    assert "déjà été déplacée" in client.post(f"/kanban/{task.id}", data=data).text
+    page = client.get(url).text
+    assert "&lt;b&gt;Déployer" in page and "<b>Déployer" not in page and "Déplacer vers" in page
+    move = {"seen": "todo", "to": "done"}
+    assert client.post(f"/kanban/{task.id}", data=move).status_code == 200
+    assert "déjà été déplacée" in client.post(f"/kanban/{task.id}", data=move).text
     listing = client.get("/projects").text
     assert "100 %" in listing and "terminé" in listing and "va bien" not in listing
-    assert "Voir les actions terminées" in client.get("/kanban").text
+
+
+def test_the_general_kanban_shows_projects_not_actions(
+    client: TestClient, assistant: ProjectAssistant, project_id: uuid.UUID
+) -> None:
+    def column() -> str:
+        columns = build_overview(assistant.projects, date.today()).columns
+        return next(label for label, lines in columns if lines)
+
+    first = assistant.tasks.add(project_id, "A", ZAKI)
+    second = assistant.tasks.add(project_id, "B", ZAKI)
+    page = client.get("/kanban").text
+    assert f'href="/projects/{project_id}"' in page and "0 faite(s), 2 restante(s)" in page
+    assert "<form" not in page and "Déplacer" not in page
+    assert column() == "À faire"
+    assistant.tasks.move(first, TODO, DONE, ZAKI)
+    assert column() == "En cours"
+    assistant.tasks.move(second, TODO, WorkStatus.WAITING, ZAKI)
+    assert column() == "En attente"
+    assistant.tasks.move(second, WorkStatus.WAITING, DONE, ZAKI)
+    assert column() == "Terminé"
+    third = assistant.tasks.add(project_id, "C", ZAKI)
+    assistant.tasks.move(third, TODO, DOING, ZAKI)
+    new = NewObstacle(project_id, "Grue en panne", "Location", "zaki", True)
+    assistant.obstacles.report(new, ZAKI)
+    assert column() == "En attente" and "Grue en panne" in client.get("/kanban").text
 
 
 def test_bad_input_is_explained_and_kept(client: TestClient, project_id: uuid.UUID) -> None:
@@ -168,7 +193,6 @@ def test_unknown_or_unauthorised_requests(
     client: TestClient, assistant: ProjectAssistant, project_id: uuid.UUID
 ) -> None:
     other = str(uuid.uuid4())
-    assert client.get(f"/kanban?project={other}").status_code == 404
     assert client.post("/kanban", data={"project_id": other, "title": "A"}).status_code == 404
     move = {"seen": "todo", "to": "done"}
     assert client.post(f"/kanban/{other}", data=move).status_code == 404

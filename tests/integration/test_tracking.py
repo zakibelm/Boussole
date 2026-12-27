@@ -119,7 +119,7 @@ def test_costs_are_reserved_and_added_up(
     assert not assistant.projects.dashboard(project_id, TODAY).has_costs
 
 
-def test_pages_and_report(
+def test_the_project_page_is_the_report(
     client: TestClient,  # noqa: F811
     assistant: ProjectAssistant,  # noqa: F811
     project_id: uuid.UUID,  # noqa: F811
@@ -137,13 +137,24 @@ def test_pages_and_report(
     assert "dépassé" in client.get(url).text
     assert "Montant invalide" in client.post(f"/costs/{line.id}", data={"planned": "abc"}).text
     assert "Nomme le coût" in client.post(f"{url}/costs", data={"planned": "3"}).text
-    report = client.get(f"{url}/report").text
-    assert "Rapport : Chantier" in report and "Béton" in report and "en retard" in report
-    assert "Poser &lt;b&gt;" in report and "<b>" not in report.split("Poser")[1][:12]
+    form = {"note": "Coffrage", "hours": "2,5", "spent_on": "2026-01-03"}
+    assert "2,5 h" in client.post(f"{url}/time", data=form).text
+    report = client.get(url).text
+    for part in ("Rapport du projet", "Béton", "2,5 h", "en retard", "restante(s)", "2026-01-01"):
+        assert part in report
+    assert (
+        "Poser &lt;b&gt;" in report
+        and "nombre d&#39;heures"
+        in client.post(f"{url}/time", data={"note": "A", "hours": "-3"}).text
+    )
+    assert "Dis à quoi" in client.post(f"{url}/time", data={"hours": "1"}).text
+    entry = assistant.projects.time.lines(project_id)[0]
+    assert "Aucun temps saisi" in client.post(f"/time/{entry.id}/remove").text
+    assert client.post(f"/time/{entry.id}/remove").status_code == 404
     assert "Chantier" in client.get("/gantt").text and "Béton" not in client.get("/costs").text
     assert "Échéances" in client.get("/projects").text
     client.post(f"/costs/{line.id}", data={"step": "remove"})
-    assert "Aucun coût saisi" in client.get(url).text
+    assert "Aucune dépense saisie" in client.get(url).text
 
 
 def test_unknown_or_unauthorised(
@@ -151,13 +162,21 @@ def test_unknown_or_unauthorised(
     project_id: uuid.UUID,  # noqa: F811
 ) -> None:
     other = uuid.uuid4()
-    assert client.get(f"/projects/{other}/report").status_code == 404
-    for url in (f"/projects/{other}/costs", f"/costs/{other}", f"/kanban/{other}/plan"):
+    for url in (
+        f"/projects/{other}/costs",
+        f"/projects/{other}/time",
+        f"/costs/{other}",
+        f"/kanban/{other}/plan",
+    ):
         assert client.post(url, data={"label": "A", "planned": "1"}).status_code == 404
     guest = {"X-Remote-User": "visiteur"}
     form = {"label": "Intrus", "planned": "1"}
     refused = client.post(f"/projects/{project_id}/costs", data=form, headers=guest).text
-    assert "ne peut pas valider" in refused and "Aucun coût saisi" in refused
+    timed = client.post(
+        f"/projects/{project_id}/time", data={"note": "A", "hours": "1"}, headers=guest
+    )
+    assert "ne peut pas valider" in timed.text
+    assert "ne peut pas valider" in refused and "Aucune dépense saisie" in refused
 
 
 def test_loading_completes_missing_dates_without_replacing(
@@ -171,11 +190,12 @@ def test_loading_completes_missing_dates_without_replacing(
         {"title": "B", "start": "2026-12-01"},
     ]
     costs = [{"label": "Serveur", "planned": "62.76", "actual": "62.76"}]
+    hours = [{"note": "Estimation", "hours": 12, "on": "2026-12-27"}]
     data = ProjectsFile.model_validate(
-        {"projects": [{"name": "Chantier", "tasks": tasks, "costs": costs}]}
+        {"projects": [{"name": "Chantier", "tasks": tasks, "costs": costs, "hours": hours}]}
     )
     added = load_projects(assistant, data, ZAKI, write=True)
-    assert (added["dates"], added["coûts"], added["actions"]) == (1, 1, 0)
+    assert (added["dates"], added["coûts"], added["temps"], added["actions"]) == (1, 1, 1, 0)
     repo = assistant.projects.tasks
     assert repo.get(first).done_date == date(2026, 12, 3)
     assert (repo.get(second).start_date, repo.get(second).due_date) == (None, TODAY)

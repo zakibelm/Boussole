@@ -47,7 +47,7 @@
   <ul class="legend">{% for v, n in charts.status_names.items() %}<li><i class="s-{{ v }}"></i>{{ n }}</li>{% endfor %}</ul>
   {% if overview.lines %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Avancement</th><th>Prochaine action</th><th>Coût réel</th><th></th></tr></thead>
+    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Avancement</th><th>Prochaine action</th><th>Dépensé</th><th>Temps</th></tr></thead>
     <tbody>
     {% for l in overview.lines %}
       <tr><td><a href="/projects/{{ l.project.id }}">{{ l.project.name }}</a></td>
@@ -56,7 +56,7 @@
           <td class="date">{% if l.board.progress_pct is not none %}{{ charts.segments(l.board) }}{{ l.board.progress_pct }} % ({{ l.board.tasks_done }} / {{ l.board.tasks_kept }}){% else %}manquant{% endif %}</td>
           <td>{{ l.next_action or '—' }}</td>
           <td class="date">{{ l.board.budget_actual_cad | cad if l.board.has_costs else 'manquant' }}</td>
-          <td><a href="/projects/{{ l.project.id }}/report">Rapport</a></td></tr>
+          <td class="date">{{ l.board.hours_spent | hours if l.board.hours_spent else 'manquant' }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>

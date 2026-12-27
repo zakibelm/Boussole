@@ -23,25 +23,6 @@ COLUMNS = {
     WorkStatus.WAITING: "En attente",
     WorkStatus.DONE: "Terminé",
 }
-# Boutons d'une carte : où elle peut aller depuis sa colonne
-MOVES: dict[WorkStatus, tuple[tuple[WorkStatus, str], ...]] = {
-    WorkStatus.TODO: (
-        (WorkStatus.IN_PROGRESS, "Commencer"),
-        (WorkStatus.WAITING, "En attente"),
-        (WorkStatus.DONE, "Terminer"),
-        (WorkStatus.CANCELLED, "Retirer"),
-    ),
-    WorkStatus.IN_PROGRESS: (
-        (WorkStatus.DONE, "Terminer"),
-        (WorkStatus.WAITING, "En attente"),
-        (WorkStatus.TODO, "Remettre à faire"),
-    ),
-    WorkStatus.WAITING: (
-        (WorkStatus.IN_PROGRESS, "Reprendre"),
-        (WorkStatus.DONE, "Terminer"),
-    ),
-    WorkStatus.DONE: ((WorkStatus.IN_PROGRESS, "Rouvrir"),),
-}
 
 
 class TaskRefusedError(PermissionError):
@@ -61,7 +42,8 @@ class TaskView:
 
     @property
     def moves(self) -> tuple[tuple[WorkStatus, str], ...]:
-        return MOVES.get(self.status, ())
+        """Les autres colonnes, et le retrait tant que l'action n'est pas terminée."""
+        return moves_from(self.status)
 
     @property
     def dated(self) -> bool:
@@ -118,7 +100,7 @@ class TaskRepository:
                 raise KeyError(task_id)
             if task.status is not seen:
                 raise ValueError("Cette action a déjà été déplacée. Voici le tableau à jour.")
-            if to not in {status for status, _ in MOVES.get(seen, ())}:
+            if to not in {status for status, _ in moves_from(seen)}:
                 raise ValueError("Ce déplacement n'est pas possible.")
             task.status = to
             today = date.today()
@@ -217,6 +199,15 @@ class TaskDesk:
             request, cid, {"task": str(result.value), "status": status.value, "by": by.approver}
         )
         return result.value
+
+
+def moves_from(status: WorkStatus) -> tuple[tuple[WorkStatus, str], ...]:
+    if status is WorkStatus.CANCELLED:
+        return ()
+    moves = tuple((s, label) for s, label in COLUMNS.items() if s is not status)
+    if status is WorkStatus.DONE:
+        return moves
+    return (*moves, (WorkStatus.CANCELLED, "Retirer du tableau"))
 
 
 def _view(task: Task, project_name: str) -> TaskView:

@@ -3,28 +3,28 @@
 {% from "_board.html" import board as kanban %}
 {% block title %}{{ project.name }} · Z12 PM{% endblock %}
 {% block content %}
-<p class="muted"><a href="/projects">← Projets</a></p>
+<p class="muted"><a href="/kanban">← Kanban des projets</a></p>
 <h1>{{ project.name }}</h1>
-<p class="lead">Avancement : {{ board.progress_pct ~ " %" if board.progress_pct is not none else "aucune action saisie" }} · <a href="/projects/{{ project.id }}/report">Voir le rapport</a></p>
+<p class="lead"><span class="badge {{ 'badge-alert' if line.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if line.health.name == 'FINISHED' else '' }}">{{ line.health.value }}</span> {{ line.reason }}</p>
 {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
 <section class="card">
-  <h2>Tableau de bord</h2>
-  <p class="muted">Chiffres calculés à partir des données du projet, jamais par un modèle.</p>
-  <div class="tiles">
-    {% if board.deliverables_total %}<div class="tile"><span class="big">{{ board.deliverables_done }} / {{ board.deliverables_total }}</span>livrables terminés</div>{% endif %}
-    <div class="tile"><span class="big">{{ board.tasks_done }} / {{ board.tasks_kept }}</span>actions terminées</div>
-    <div class="tile {{ 'alert' if board.tasks_overdue else '' }}"><span class="big">{{ board.tasks_overdue }}</span>actions en retard</div>
-    <div class="tile"><span class="big">{{ board.risks_open }}</span>risques ouverts</div>
-    {% if board.budget_consumed_pct is not none %}
-    <div class="tile">
-      <span class="big">{{ board.budget_consumed_pct if board.budget_consumed_pct is not none else '—' }}{{ ' %' if board.budget_consumed_pct is not none else '' }}</span>
-      budget consommé ({{ "{:,.0f}".format(board.budget_actual_cad).replace(',', ' ') }} sur {{ "{:,.0f}".format(board.budget_planned_cad).replace(',', ' ') }} $ CA)
-    </div>
-    {% endif %}
+  <h2>Rapport du projet, au {{ today }}</h2>
+  <div class="answer-md">{{ (project.description or 'Aucune description.') | md }}</div>
+  <div class="tiles" style="margin-top:14px">
+    <div class="tile"><span class="big">{{ board.progress_pct ~ ' %' if board.progress_pct is not none else '—' }}</span>avancement</div>
+    <div class="tile"><span class="big">{{ board.tasks_done }}</span>action(s) faite(s)</div>
+    <div class="tile"><span class="big">{{ board.tasks_left }}</span>action(s) restante(s)</div>
+    <div class="tile {{ 'alert' if board.tasks_overdue else '' }}"><span class="big">{{ board.tasks_overdue }}</span>en retard</div>
+    <div class="tile"><span class="big"><a href="#couts">{{ board.budget_actual_cad | cad if board.has_costs else 'manquant' }}</a></span>dépensé{% if board.budget_consumed_pct is not none %}, {{ board.budget_consumed_pct }} % du prévu{% endif %}</div>
+    <div class="tile"><span class="big"><a href="#temps">{{ board.hours_spent | hours if board.hours_spent else 'manquant' }}</a></span>investies</div>
+    <div class="tile"><span class="big">{{ ((today - started).days + 1) ~ ' j' if started else 'manquant' }}</span>{{ 'depuis la première action datée, le ' ~ started if started else 'durée' }}</div>
   </div>
   {% if board.tasks_kept %}<div style="margin-top:16px">{{ charts.segments(board, legend=true) }}</div>{% endif %}
+  {% if line.next_action %}<p>Prochaine action : <strong>{{ line.next_action }}</strong></p>{% endif %}
+  {% if board.deliverables_total %}<p>Livrables terminés : {{ board.deliverables_done }} / {{ board.deliverables_total }}</p>{% endif %}
+  <button type="button" class="no-print" onclick="window.print()">Imprimer ou enregistrer en PDF</button>
   {% if board.top_risks %}
   <h3>Risques critiques (probabilité × impact ≥ 15)</h3>
   <ul>{% for r in board.top_risks %}<li>{{ r.title }} <span class="badge">{{ r.score }}</span></li>{% endfor %}</ul>
@@ -32,12 +32,65 @@
 </section>
 
 <section class="card" id="kanban">
-  <h2>Kanban</h2>
-  {{ kanban(columns, today, 'project') }}
+  <h2>Actions : à faire, en cours, en attente et faites</h2>
+  {{ kanban(columns, today) }}
   <form method="post" action="/kanban" class="row">
-    <input type="hidden" name="project_id" value="{{ project.id }}"><input type="hidden" name="back" value="project">
-    <input type="text" name="title" required maxlength="300" placeholder="Nouvelle action à faire" aria-label="Nouvelle action à faire" style="flex:1; min-width:220px">
+    <input type="hidden" name="project_id" value="{{ project.id }}">
+    <input type="text" name="title" required maxlength="300" placeholder="Nouvelle action à faire" value="{{ draft or '' }}" aria-label="Nouvelle action à faire" style="flex:1; min-width:220px">
     <input type="date" name="due" aria-label="Pour quand (facultatif)">
+    <button class="primary" type="submit">Ajouter</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Ce qui bloque</h2>
+  {% if obstacles %}
+  <ul>{% for o in obstacles %}<li><a href="/obstacles/{{ o.id }}">{{ o.title }}</a> : chez {{ o.holder }} depuis {{ o.days_held }} j
+    {% if o.stops_work %}<span class="badge badge-alert">arrête le travail</span>{% endif %}
+    {% if o.status.value == 'to_confirm' %}<span class="badge">à confirmer</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">Aucun obstacle en cours.</p>{% endif %}
+  <p><a href="/obstacles?project={{ project.id }}#nouveau">Signaler un obstacle</a></p>
+</section>
+
+<section class="card" id="couts">
+  <h2>Dépenses</h2>
+  {% if costs %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Dépense</th><th>Prévu</th><th>Réel</th><th></th></tr></thead>
+    <tbody>{% for c in costs %}
+      <tr><td>{{ c.label }}{% if c.over %} <span class="badge badge-alert">dépassé</span>{% endif %}</td>
+        <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="planned" value="{{ c.planned_cad }}" aria-label="Prévu : {{ c.label }}" size="9"></td>
+        <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="actual" value="{{ c.actual_cad }}" aria-label="Réel : {{ c.label }}" size="9"></td>
+        <td class="date"><form id="cost-{{ c.id }}" method="post" action="/costs/{{ c.id }}"><button type="submit" name="step" value="update">Enregistrer</button>
+          <button class="danger" type="submit" name="step" value="remove" onclick="return confirm('Supprimer cette dépense ?')">Supprimer</button></form></td></tr>
+    {% endfor %}
+      <tr><td><strong>Total</strong></td><td><strong>{{ board.budget_planned_cad | cad }}</strong></td><td><strong>{{ board.budget_actual_cad | cad }}</strong></td><td></td></tr>
+    </tbody></table></div>
+  {% else %}<p class="muted">Aucune dépense saisie.</p>{% endif %}
+  <form method="post" action="/projects/{{ project.id }}/costs" class="row" style="margin-top:12px">
+    <input type="text" name="label" required maxlength="120" placeholder="Nouvelle dépense" aria-label="Nouvelle dépense" style="flex:1; min-width:180px">
+    <input type="text" inputmode="decimal" name="planned" placeholder="Prévu ($)" aria-label="Prévu en dollars" size="10">
+    <input type="text" inputmode="decimal" name="actual" placeholder="Réel ($)" aria-label="Réel en dollars" size="10">
+    <button class="primary" type="submit">Ajouter</button>
+  </form>
+</section>
+
+<section class="card" id="temps">
+  <h2>Temps investi</h2>
+  {% if times %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>À quoi</th><th>Heures</th><th></th></tr></thead>
+    <tbody>{% for x in times %}
+      <tr><td class="date">{{ x.spent_on }}</td><td>{{ x.note }}</td><td class="date">{{ x.hours | hours }}</td>
+        <td><form method="post" action="/time/{{ x.id }}/remove"><button class="danger" type="submit" onclick="return confirm('Supprimer ce temps ?')" aria-label="Supprimer : {{ x.note }}">Supprimer</button></form></td></tr>
+    {% endfor %}
+      <tr><td><strong>Total</strong></td><td></td><td class="date"><strong>{{ board.hours_spent | hours }}</strong></td><td></td></tr>
+    </tbody></table></div>
+  {% else %}<p class="muted">Aucun temps saisi.</p>{% endif %}
+  <form method="post" action="/projects/{{ project.id }}/time" class="row" style="margin-top:12px">
+    <input type="text" name="note" required maxlength="200" placeholder="À quoi le temps a servi" aria-label="À quoi le temps a servi" style="flex:1; min-width:180px">
+    <input type="text" inputmode="decimal" name="hours" required placeholder="Heures" aria-label="Nombre d'heures" size="7">
+    <input type="date" name="spent_on" aria-label="Date (aujourd'hui si vide)">
     <button class="primary" type="submit">Ajouter</button>
   </form>
 </section>
@@ -52,42 +105,8 @@
   {{ charts.rhythm(weeks) }}
 </section>
 
-<section class="card" id="couts">
-  <h2>Coûts</h2>
-  {% if costs %}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Coût</th><th>Prévu</th><th>Réel</th><th></th></tr></thead>
-    <tbody>{% for c in costs %}
-      <tr><td>{{ c.label }}{% if c.over %} <span class="badge badge-alert">dépassé</span>{% endif %}</td>
-        <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="planned" value="{{ c.planned_cad }}" aria-label="Prévu : {{ c.label }}" size="9"></td>
-        <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="actual" value="{{ c.actual_cad }}" aria-label="Réel : {{ c.label }}" size="9"></td>
-        <td class="date"><form id="cost-{{ c.id }}" method="post" action="/costs/{{ c.id }}"><button type="submit" name="step" value="update">Enregistrer</button>
-          <button class="danger" type="submit" name="step" value="remove" onclick="return confirm('Supprimer ce coût ?')">Supprimer</button></form></td></tr>
-    {% endfor %}
-      <tr><td><strong>Total</strong></td><td><strong>{{ board.budget_planned_cad | cad }}</strong></td><td><strong>{{ board.budget_actual_cad | cad }}</strong></td><td></td></tr>
-    </tbody></table></div>
-  {% else %}<p class="muted">Aucun coût saisi.</p>{% endif %}
-  <form method="post" action="/projects/{{ project.id }}/costs" class="row" style="margin-top:12px">
-    <input type="text" name="label" required maxlength="120" placeholder="Nouveau coût" aria-label="Nouveau coût" style="flex:1; min-width:180px">
-    <input type="text" inputmode="decimal" name="planned" placeholder="Prévu ($)" aria-label="Prévu en dollars" size="10">
-    <input type="text" inputmode="decimal" name="actual" placeholder="Réel ($)" aria-label="Réel en dollars" size="10">
-    <button class="primary" type="submit">Ajouter</button>
-  </form>
-</section>
-
-<section class="card">
-  <h2>Obstacles en cours</h2>
-  {% if obstacles %}
-  <ul>{% for o in obstacles %}<li><a href="/obstacles/{{ o.id }}">{{ o.title }}</a> : chez {{ o.holder }} depuis {{ o.days_held }} j
-    {% if o.stops_work %}<span class="badge badge-alert">arrête le travail</span>{% endif %}
-    {% if o.status.value == 'to_confirm' %}<span class="badge">à confirmer</span>{% endif %}</li>{% endfor %}</ul>
-  {% else %}<p class="muted">Aucun obstacle en cours.</p>{% endif %}
-  <p><a href="/obstacles?project={{ project.id }}#nouveau">Signaler un obstacle</a></p>
-</section>
-
-<section class="card">
-  <h2>Fiche du projet</h2>
-  <div class="answer-md">{{ (project.description or 'Aucune description.') | md }}</div>
+<section class="card no-print">
+  <h2>Modifier le projet</h2>
   <details>
     <summary>Corriger le nom ou la description</summary>
     <form method="post" action="/projects/{{ project.id }}/edit">

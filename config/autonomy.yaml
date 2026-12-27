@@ -42,6 +42,11 @@ actions:
     level: assistance
     approvers: [team_member, project_manager, pmo]
     description: Ajouter une action ou la déplacer dans le Kanban
+  log_time:
+    class: reversible_write
+    level: assistance
+    approvers: [team_member, project_manager, pmo]
+    description: Saisir ou retirer du temps investi dans un projet
   draft_plan:
     class: reversible_write
     level: assistance

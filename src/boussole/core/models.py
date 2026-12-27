@@ -162,6 +162,17 @@ class BudgetLine(_ProjectScoped, Base):
     actual_cad: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
 
 
+class TimeEntry(_ProjectScoped, Base):
+    """Heures investies dans un projet, avec ce à quoi elles ont servi."""
+
+    __tablename__ = "time_entries"
+    __table_args__ = (CheckConstraint("hours > 0", name="hours_positive"),)
+
+    spent_on: Mapped[date] = mapped_column(Date)
+    hours: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    note: Mapped[str] = mapped_column(String(200))
+
+
 class Decision(_ProjectScoped, Base):
     """Une décision irréversible n'est approuvée que par un humain nommé."""
 

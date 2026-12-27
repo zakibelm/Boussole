@@ -1,27 +1,27 @@
 {% extends "base.html" %}
-{% from "_board.html" import board %}
+{% import "_charts.html" as charts %}
 {% block title %}Kanban · Z12 PM{% endblock %}
 {% block content %}
-<h1>Kanban</h1>
-<p class="lead">Les actions {{ 'de ' ~ selected.name if selected else 'de tous les projets' }}.</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="get" action="/kanban" class="row" style="margin-bottom:16px">
-  <select name="project" aria-label="Projet"><option value="">Tous les projets</option>
-    {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if selected and p.id == selected.id else '' }}>{{ p.name }}</option>{% endfor %}</select>
-  <button type="submit">Afficher</button>
-</form>
-{{ board(columns, today, '' if selected else 'all', not selected) }}
-{% if projects %}
-<section class="card">
-  <h2>Ajouter une action</h2>
-  <form method="post" action="/kanban">
-    <div class="fields">
-      <label>Projet<select name="project_id" required>{% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if selected and p.id == selected.id else '' }}>{{ p.name }}</option>{% endfor %}</select></label>
-      <label>Action à faire<input type="text" name="title" required maxlength="300" value="{{ draft.title or '' }}"></label>
-      <label>Pour quand (facultatif)<input type="date" name="due" value="{{ draft.due or '' }}"></label>
-    </div>
-    <button class="primary" type="submit">Ajouter</button>
-  </form>
-</section>
-{% endif %}
+<h1>Kanban des projets</h1>
+<p class="lead">Une carte par projet. Clique dessus pour voir ce qui est fait et ce qui reste.</p>
+<div class="kanban">
+  {% for label, lines in overview.columns %}
+  <section class="column" aria-label="{{ label }}">
+    <h2>{{ label }} <span class="badge">{{ lines | length }}</span></h2>
+    {% for l in lines %}
+    <a class="task project-card" href="/projects/{{ l.project.id }}">
+      <strong>{{ l.project.name }}</strong>
+      {% if l.board.tasks_kept %}
+      {{ charts.segments(l.board) }}
+      <span>{{ l.board.progress_pct }} % · {{ l.board.tasks_done }} faite(s), {{ l.board.tasks_left }} restante(s)</span>
+      {% else %}<span>Aucune action saisie</span>{% endif %}
+      {% if l.health.name in ('BLOCKED', 'LATE') %}<span class="error">{{ l.health.value | capitalize }} : {{ l.reason }}</span>{% endif %}
+      <span class="muted">{{ l.board.hours_spent | hours if l.board.hours_spent else 'Temps manquant' }} · {{ l.board.budget_actual_cad | cad if l.board.has_costs else 'dépenses manquantes' }}</span>
+      {% if l.next_action %}<span class="muted">Prochaine action : {{ l.next_action }}</span>{% endif %}
+      <span class="open">Ouvrir le projet →</span>
+    </a>
+    {% else %}<p class="muted">Aucun projet ici.</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
 {% endblock %}

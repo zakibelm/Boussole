@@ -27,6 +27,7 @@ from boussole.core.models import (
 from boussole.projects.costs import CostRepository
 from boussole.projects.obstacles import ObstacleRepository
 from boussole.projects.tasks import COLUMNS, TaskRepository
+from boussole.projects.time_spent import TimeRepository
 
 CRITICAL_RISK_SCORE = 15  # probabilité × impact, échelles de 1 à 5
 APPROACH_LABELS = {
@@ -95,6 +96,7 @@ class Dashboard:
     deliverables_overdue: int = 0
     obstacles_open: int = 0
     obstacles: tuple[str, ...] = ()
+    hours_spent: Decimal = Decimal(0)
 
     @property
     def tasks_total(self) -> int:
@@ -108,6 +110,10 @@ class Dashboard:
     def tasks_kept(self) -> int:
         """Les actions retirées ne comptent pas dans l'avancement."""
         return self.tasks_total - self.tasks_by_status.get(WorkStatus.CANCELLED, 0)
+
+    @property
+    def tasks_left(self) -> int:
+        return self.tasks_kept - self.tasks_done
 
     @property
     def segments(self) -> tuple[Segment, ...]:
@@ -159,6 +165,7 @@ class ProjectRepository:
         self.obstacles = ObstacleRepository(sessions)
         self.tasks = TaskRepository(sessions)
         self.costs = CostRepository(sessions)
+        self.time = TimeRepository(sessions)
 
     def create(self, name: str, description: str) -> uuid.UUID:
         name = name.strip()
@@ -306,6 +313,7 @@ class ProjectRepository:
             deliverables_overdue=sum(_overdue(d, today) for d in deliverables),
             obstacles_open=len(active),
             obstacles=tuple(o.fact() for o in active[:5]),
+            hours_spent=sum((t.hours for t in self.time.lines(project_id)), Decimal(0)),
         )
 
 

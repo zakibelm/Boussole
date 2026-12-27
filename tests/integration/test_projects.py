@@ -253,7 +253,7 @@ def test_dashboard_and_chat_on_the_project_page(
 ) -> None:
     project_id = seed_demo(sessions, date.today())
     page = client.get(f"/projects/{project_id}").text
-    assert NAME in page and "1 / 4" in page and "82 500 sur 180 000 $ CA" in page
+    assert NAME in page and "1 / 4" in page and "46 % du prévu" in page
     answer = client.post(
         f"/projects/{project_id}/ask", data={"agent": "domain.risk", "question": "Risques ?"}
     ).text

@@ -22,7 +22,7 @@ from boussole.platform.llm_gateway.port import GatewayError
 from boussole.projects.assistant import DecisionRefusedError, ProjectAssistant, Signer
 from boussole.projects.lifecycle import ProjectRefusedError
 from boussole.projects.overview import build_overview
-from boussole.projects.timeline import rhythm, task_gantt, upcoming
+from boussole.projects.timeline import first_day, rhythm, task_gantt, upcoming
 
 router = APIRouter(prefix="/projects")
 _AI_ERRORS = (
@@ -188,17 +188,22 @@ def project_view(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLR
         raise HTTPException(404, "Projet inconnu") from None
     today = date.today()
     tasks = assistant.projects.tasks.list(project_id)
+    lines = build_overview(assistant.projects, today).lines
+    line = next(x for x in lines if x.project.id == project_id)
     return render(
         request,
         "project.html",
         project=project,
-        board=assistant.projects.dashboard(project_id, today),
+        line=line,
+        board=line.board,
         obstacles=assistant.projects.obstacles.active(project_id),
         columns=assistant.projects.tasks.board(project_id),
         today=today,
         gantt=task_gantt(tasks, today),
         weeks=rhythm(tasks, today),
         costs=assistant.projects.costs.lines(project_id),
+        times=assistant.projects.time.lines(project_id),
+        started=first_day(tasks, today),
         can_remove=signer(request).role == "pmo",
         **extra,
     )

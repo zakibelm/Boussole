@@ -10,8 +10,10 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
+from boussole.core.enums import WorkStatus
 from boussole.projects.obstacles import ObstacleView
 from boussole.projects.repository import Dashboard, ProjectRepository, ProjectView
+from boussole.projects.tasks import COLUMNS
 
 
 class Health(StrEnum):
@@ -34,6 +36,18 @@ class ProjectLine:
     reason: str
     next_action: str | None
 
+    @property
+    def stage(self) -> WorkStatus:
+        """La colonne du projet dans le Kanban, déduite de ses actions."""
+        count = self.board.tasks_by_status
+        if self.health is Health.FINISHED:
+            return WorkStatus.DONE
+        moving = count.get(WorkStatus.IN_PROGRESS, 0) or count.get(WorkStatus.TODO, 0)
+        if self.health is Health.BLOCKED or (count.get(WorkStatus.WAITING, 0) and not moving):
+            return WorkStatus.WAITING
+        started = self.board.tasks_kept - count.get(WorkStatus.TODO, 0)
+        return WorkStatus.IN_PROGRESS if started else WorkStatus.TODO
+
 
 @dataclass(frozen=True)
 class UrgentItem:
@@ -52,6 +66,13 @@ class Overview:
     urgent: tuple[UrgentItem, ...]
     obstacles_open: int
     actions_open: int
+
+    @property
+    def columns(self) -> tuple[tuple[str, tuple[ProjectLine, ...]], ...]:
+        return tuple(
+            (label, tuple(line for line in self.lines if line.stage is stage))
+            for stage, label in COLUMNS.items()
+        )
 
     @property
     def in_trouble(self) -> int:
