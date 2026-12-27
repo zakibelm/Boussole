@@ -17,6 +17,8 @@ PREVIOUS="$(cat "$BOUSSOLE_HOME/current_tag" 2>/dev/null || true)"
 echo "Déploiement de $TAG (en service : ${PREVIOUS:-aucune version})"
 
 "$ROOT/infra/deploy/backup.sh"
+# Base, journal et index : illisibles par les autres comptes du serveur
+chmod 700 "$BOUSSOLE_HOME/data"
 docker build -f infra/deploy/Dockerfile -t "boussole:$TAG" .
 
 if start_tag "$TAG"; then

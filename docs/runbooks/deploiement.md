@@ -123,9 +123,9 @@ Sauvegarde déjà faite : `/opt/boussole/backups/` (base et compose du 2026-11-0
 " -H "X-Remote-User: zaki" https://boussole.optigenius.pro/settings # 401
    ss -tlnp | grep 8000                                                                                       # 127.0.0.1 seulement
    curl -s -o /dev/null -w "%{http_code}
-" -X POST -H "Origin: https://evil.example" http://127.0.0.1:8000/settings/api-key/test            # 403
+" -X POST -H "Origin: https://evil.example" http://127.0.0.1:8000/settings/api-key/test            # 421
    curl -s -o /dev/null -w "%{http_code}
-" -X POST -H "Origin: https://boussole.optigenius.pro" http://127.0.0.1:8000/settings/api-key/test # pas 403
+" -H "X-Remote-User: zaki" http://127.0.0.1:8000/projects                                    # 421 : adresse non déclarée
    ```
    Puis, avec le compte `zaki` : la page `/projects` s'affiche, et la page Paramètres
    montre la clé OpenRouter comme enregistrée (le coffre a été repris).
@@ -142,6 +142,13 @@ docker start boussole
 
 Ne jamais supprimer l'ancien conteneur `boussole` ni le volume `boussole_boussole-data` :
 ce sera fait à la main après une semaine sans incident.
+
+## Adresses publiques
+
+Deux adresses, deux fichiers nginx versionnés : `infra/deploy/nginx/boussole.conf` et
+`infra/deploy/nginx/pm.conf`. Toute adresse doit aussi figurer dans
+`BOUSSOLE_ALLOWED_ORIGINS` : l'application refuse les autres (421), pour qu'un autre site du
+serveur relié par erreur au port 8000 ne puisse pas choisir l'identité du visiteur.
 
 ## Sauvegardes
 

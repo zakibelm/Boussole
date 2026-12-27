@@ -11,7 +11,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
 from boussole.api import obstacle_routes, project_routes, settings_routes
-from boussole.api.csrf import SameOriginMiddleware
+from boussole.api.csrf import KnownHostMiddleware, SameOriginMiddleware
 from boussole.api.services import Services, build_services
 from boussole.config import load_config
 from boussole.ui import markdown
@@ -24,6 +24,8 @@ STATIC = Path(__file__).resolve().parents[1] / "ui" / "static"
 def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()) -> FastAPI:
     app = FastAPI(title="Z12 PM", docs_url=None, redoc_url=None)
     app.add_middleware(SameOriginMiddleware, allowed_origins=allowed_origins)
+    if services.trust_proxy_user and allowed_origins:
+        app.add_middleware(KnownHostMiddleware, origins=allowed_origins)
     app.state.services = services
     app.state.templates = Jinja2Templates(directory=TEMPLATES)
     app.state.templates.env.filters["md"] = markdown.render

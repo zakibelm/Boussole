@@ -71,3 +71,15 @@ est joignable sans nginx, n'importe qui choisit son identité et son rôle.
 1. nginx réécrit l'en-tête : `proxy_set_header X-Remote-User $remote_user;`
 2. Le conteneur de l'application n'écoute que sur `127.0.0.1` (`docker ps`).
 3. Sans mot de passe, `curl -H "X-Remote-User: zaki" https://boussole.optigenius.pro/settings` répond 401.
+
+## Suivi du 2026-12-27
+
+- `phoenix.optigenius.pro`, ancien site, envoyait encore ses appels `/api/` au port de
+  Boussole sans réécrire `X-Remote-User`. Aucune page n'était exposée (Boussole n'a pas de
+  route `/api/`), mais une route ajoutée plus tard l'aurait été. Corrigé des deux côtés :
+  l'application refuse toute adresse non déclarée, et le site redirige vers le CFO.
+- Un compte sans rôle pouvait créer un projet ou interroger un agent, donc dépenser. Corrigé.
+- La base était lisible par les autres comptes du serveur : dossier `data` en 700.
+- La configuration nginx de `pm.z12.agency` n'était pas versionnée : `pm.conf`.
+
+Tests : `tests/redteam/test_redteam_proxy.py`.
