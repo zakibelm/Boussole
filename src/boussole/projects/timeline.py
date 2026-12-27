@@ -105,6 +105,12 @@ def portfolio_gantt(tasks: Iterable[TaskView], today: date) -> Gantt:
     return _gantt(items, today, undated)
 
 
+def first_day(tasks: Iterable[TaskView], today: date) -> date | None:
+    """Première date connue du projet, jamais dans le futur."""
+    starts = [s[0] for t in tasks if (s := span(t, today)) and s[0] <= today]
+    return min(starts, default=None)
+
+
 def rhythm(tasks: Iterable[TaskView], today: date) -> tuple[Week, ...]:
     """Actions terminées par semaine, sur les dernières semaines."""
     monday = today - timedelta(days=today.weekday())

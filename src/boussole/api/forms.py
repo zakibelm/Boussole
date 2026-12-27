@@ -32,3 +32,11 @@ def parse_amount(raw: str) -> Decimal | None:
     if not _AMOUNT.fullmatch(compact):
         raise ValueError("Montant invalide : écris un nombre en dollars, par exemple 12 500,50.")
     return Decimal(compact.replace(",", "."))
+
+
+def parse_hours(raw: str) -> Decimal:
+    """« 2,5 » ou « 2.5 »."""
+    compact = re.sub(r"[\sh]", "", raw.casefold())
+    if not _AMOUNT.fullmatch(compact):
+        raise ValueError("Écris un nombre d'heures, par exemple 2,5.")
+    return Decimal(compact.replace(",", "."))

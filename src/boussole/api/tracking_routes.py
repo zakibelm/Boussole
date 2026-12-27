@@ -1,23 +1,23 @@
-"""Suivi visuel : Gantt, coûts et rapport de chaque projet (ADR 0014)."""
+"""Suivi visuel : Gantt, coûts et temps investi (ADR 0014 et 0015)."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from boussole.api.forms import parse_amount, signer
+from boussole.api.forms import parse_amount, parse_date, parse_hours, signer
 from boussole.api.project_routes import assistant_for, project_view, render
 from boussole.platform.audit.log import MissingSigningKeyError
 from boussole.projects.costs import CostRefusedError
 from boussole.projects.overview import build_overview
-from boussole.projects.timeline import portfolio_gantt, task_gantt
+from boussole.projects.time_spent import TimeRefusedError
+from boussole.projects.timeline import portfolio_gantt
 
 router = APIRouter()
-_REFUSALS = (ValueError, CostRefusedError, MissingSigningKeyError)
-_RECENT = timedelta(days=7)
+_REFUSALS = (ValueError, CostRefusedError, TimeRefusedError, MissingSigningKeyError)
 
 
 @router.get("/gantt", response_class=HTMLResponse)
@@ -39,29 +39,6 @@ def costs_page(request: Request) -> HTMLResponse:
         actual=sum((b.budget_actual_cad for b in boards), Decimal(0)),
         without=sum(not b.has_costs for b in boards),
         top=max(amounts, default=Decimal(0)),
-    )
-
-
-@router.get("/projects/{project_id}/report", response_class=HTMLResponse)
-def report_page(request: Request, project_id: uuid.UUID) -> HTMLResponse:
-    projects, today = assistant_for(request).projects, date.today()
-    lines = build_overview(projects, today).lines
-    line = next((x for x in lines if x.project.id == project_id), None)
-    if line is None:
-        raise HTTPException(404, "Projet inconnu")
-    tasks = projects.tasks.list(project_id)
-    return render(
-        request,
-        "report.html",
-        project=line.project,
-        line=line,
-        board=line.board,
-        today=today,
-        columns=projects.tasks.board(project_id),
-        recent=[t for t in tasks if t.done_date and t.done_date > today - _RECENT],
-        obstacles=projects.obstacles.active(project_id),
-        costs=projects.costs.lines(project_id),
-        gantt=task_gantt(tasks, today),
     )
 
 
@@ -108,9 +85,44 @@ def change_cost(
     return _back(project_id)
 
 
+@router.post("/projects/{project_id}/time")
+def add_time(
+    request: Request,
+    project_id: uuid.UUID,
+    hours: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+    spent_on: Annotated[str, Form()] = "",
+) -> Response:
+    assistant = assistant_for(request)
+    try:
+        assistant.projects.get(project_id)
+    except KeyError:
+        raise HTTPException(404, "Projet inconnu") from None
+    try:
+        day = parse_date(spent_on) or date.today()
+        assistant.time.add(project_id, day, parse_hours(hours), note, signer(request))
+    except _REFUSALS as exc:
+        return project_view(request, project_id, error=str(exc))
+    return _back(project_id, "temps")
+
+
+@router.post("/time/{line_id}/remove")
+def remove_time(request: Request, line_id: uuid.UUID) -> Response:
+    desk = assistant_for(request).time
+    try:
+        project_id = desk.time.get(line_id).project_id
+    except KeyError:
+        raise HTTPException(404, "Temps inconnu") from None
+    try:
+        desk.remove(line_id, signer(request))
+    except _REFUSALS as exc:
+        return project_view(request, project_id, error=str(exc))
+    return _back(project_id, "temps")
+
+
 def _money(raw: str) -> Decimal:
     return parse_amount(raw) or Decimal(0)
 
 
-def _back(project_id: uuid.UUID) -> RedirectResponse:
-    return RedirectResponse(f"/projects/{project_id}#couts", status_code=303)
+def _back(project_id: uuid.UUID, section: str = "couts") -> RedirectResponse:
+    return RedirectResponse(f"/projects/{project_id}#{section}", status_code=303)

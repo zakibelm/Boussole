@@ -54,12 +54,19 @@ class CostIn(_Strict):
     actual: Decimal = Field(default=Decimal(0), ge=0, decimal_places=2)
 
 
+class HoursIn(_Strict):
+    note: str = Field(min_length=1, max_length=200)
+    hours: Decimal = Field(gt=0, decimal_places=2)
+    on: date
+
+
 class ProjectIn(_Strict):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
     tasks: list[TaskIn] = []
     obstacles: list[ObstacleIn] = []
     costs: list[CostIn] = []
+    hours: list[HoursIn] = []
 
 
 class ProjectsFile(_Strict):
@@ -81,6 +88,7 @@ def load_projects(
             dates=len(todo.dates),
             obstacles=len(todo.obstacles),
             coûts=len(todo.costs),
+            temps=len(todo.hours),
         )
         if not write:
             continue
@@ -97,16 +105,18 @@ class _Todo:
     dates: list[tuple[uuid.UUID, TaskIn]]  # actions déjà là, sans aucune date
     obstacles: list[ObstacleIn]
     costs: list[CostIn]
+    hours: list[HoursIn]
 
 
 def _missing(assistant: ProjectAssistant, item: ProjectIn, project_id: uuid.UUID | None) -> _Todo:
     """Reconnus par leur titre exact : une donnée déjà saisie n'est jamais modifiée."""
     if project_id is None:
-        return _Todo(item.tasks, [], item.obstacles, item.costs)
+        return _Todo(item.tasks, [], item.obstacles, item.costs, item.hours)
     projects = assistant.projects
     present = {t.title: t for t in projects.tasks.list(project_id)}
     obstacles = {o.title for o in projects.obstacles.all(project_id)}
     costs = {c.label for c in projects.costs.lines(project_id)}
+    notes = {t.note for t in projects.time.lines(project_id)}
     return _Todo(
         [t for t in item.tasks if t.title not in present],
         [
@@ -116,6 +126,7 @@ def _missing(assistant: ProjectAssistant, item: ProjectIn, project_id: uuid.UUID
         ],
         [o for o in item.obstacles if o.title not in obstacles],
         [c for c in item.costs if c.label not in costs],
+        [h for h in item.hours if h.note not in notes],
     )
 
 
@@ -134,6 +145,8 @@ def _write(assistant: ProjectAssistant, project_id: uuid.UUID, todo: _Todo, by: 
         assistant.obstacles.report(new, by)
     for c in todo.costs:
         assistant.costs.add(project_id, c.label, c.planned, c.actual, by)
+    for h in todo.hours:
+        assistant.time.add(project_id, h.on, h.hours, h.note, by)
 
 
 def main(argv: list[str] | None = None) -> int:

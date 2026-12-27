@@ -36,6 +36,7 @@ def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()
     app.state.templates = Jinja2Templates(directory=TEMPLATES)
     app.state.templates.env.filters["md"] = markdown.render
     app.state.templates.env.filters["cad"] = _cad
+    app.state.templates.env.filters["hours"] = _hours
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     app.include_router(settings_routes.router)
     app.include_router(project_routes.router)
@@ -69,6 +70,10 @@ def _cad(amount: Decimal) -> str:
     """12500.50 -> « 12 500,50 $ »; les cents seulement s'il y en a."""
     text = f"{amount:,.2f}".replace(",", "\u202f").replace(".", ",").removesuffix(",00")
     return f"{text}\u00a0$"
+
+
+def _hours(hours: Decimal) -> str:
+    return f"{hours.normalize():f}".replace(".", ",") + " h"
 
 
 def _error_page(request: Request, status: int, message: str) -> HTMLResponse:
