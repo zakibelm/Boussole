@@ -113,7 +113,9 @@ class Task(_ProjectScoped, Base):
     )
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[WorkStatus] = mapped_column(_enum(WorkStatus), default=WorkStatus.TODO)
+    start_date: Mapped[date | None] = mapped_column(Date)
     due_date: Mapped[date | None] = mapped_column(Date)
+    done_date: Mapped[date | None] = mapped_column(Date)
 
 
 class Stakeholder(_ProjectScoped, Base):

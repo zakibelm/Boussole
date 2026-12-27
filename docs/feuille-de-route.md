@@ -45,6 +45,7 @@ Critère de sortie : validations humaines mesurées et valeur perçue positive.
 - [x] ◆ Vues de travail : tableau et Kanban, par projet et pour tous les projets (ADR 0012)
 - [x] Chargement de vrais projets par fichier, hors du dépôt (ADR 0012)
 - [x] Corriger ou supprimer un projet, contenu effacé et preuve gardée (ADR 0013)
+- [x] Kanban à quatre colonnes, Gantt, coûts, échéances, rythme et rapport par projet (ADR 0014)
 - [x] Théorie (approche, PMBOK) retirée des écrans, à la demande du PMO (ADR 0012)
 - ◆ Formulaire de demande de projet, relié au sélecteur
 - ◆ Notifications (courriel, Teams ou Slack) pour les validations en attente

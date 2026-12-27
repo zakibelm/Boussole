@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_charts.html" as charts %}
 {% block title %}Projets · Z12 PM{% endblock %}
 {% block content %}
 <h1>Projets</h1>
@@ -13,7 +14,7 @@
     <div class="tile {{ 'alert' if overview.in_trouble else '' }}"><span class="big">{{ overview.in_trouble }}</span>bloqués ou en retard</div>
     <div class="tile"><span class="big"><a href="/obstacles">{{ overview.obstacles_open }}</a></span>obstacles en cours</div>
     <div class="tile"><span class="big"><a href="/kanban">{{ overview.actions_open }}</a></span>actions à faire ou en cours</div>
-    {% if overview.budget_pct is not none %}<div class="tile"><span class="big">{{ overview.budget_pct ~ ' %' if overview.budget_pct is not none else 'manquant' }}</span>budget consommé{% if overview.budget_pct is not none and overview.without_budget %} ({{ overview.without_budget }} projet(s) sans budget saisi){% endif %}</div>{% endif %}
+    <div class="tile"><span class="big"><a href="/costs">{{ overview.actual_cad | cad }}</a></span>coût réel saisi{% if overview.budget_pct is not none %}, {{ overview.budget_pct }} % du prévu{% endif %}{% if overview.without_budget %} ({{ overview.without_budget }} projet(s) sans prévu){% endif %}</div>
   </div>
 </section>
 
@@ -34,18 +35,28 @@
 </section>
 {% endif %}
 
+{% if upcoming %}
+<section class="card">
+  <h2>Échéances : en retard et deux prochaines semaines</h2>
+  <ul>{% for t in upcoming %}<li>{{ t.due_date }} · <a href="/projects/{{ t.project_id }}#kanban">{{ t.project_name }}</a> : {{ t.title }}{% if t.is_late(today) %} <span class="badge badge-alert">en retard</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Mes projets</h2>
+  <ul class="legend">{% for v, n in charts.status_names.items() %}<li><i class="s-{{ v }}"></i>{{ n }}</li>{% endfor %}</ul>
   {% if overview.lines %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Avancement</th><th>Prochaine action</th></tr></thead>
+    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Avancement</th><th>Prochaine action</th><th>Coût réel</th><th></th></tr></thead>
     <tbody>
     {% for l in overview.lines %}
       <tr><td><a href="/projects/{{ l.project.id }}">{{ l.project.name }}</a></td>
           <td><span class="badge {{ 'badge-alert' if l.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if l.health.name == 'FINISHED' else '' }}">{{ l.health.value }}</span></td>
           <td>{{ l.reason }}</td>
-          <td class="date">{% if l.board.progress_pct is not none %}<div class="meter"><span style="width:{{ l.board.progress_pct }}%"></span></div>{{ l.board.progress_pct }} % ({{ l.board.tasks_done }} / {{ l.board.tasks_kept }}){% else %}manquant{% endif %}</td>
-          <td>{{ l.next_action or '—' }}</td></tr>
+          <td class="date">{% if l.board.progress_pct is not none %}{{ charts.segments(l.board) }}{{ l.board.progress_pct }} % ({{ l.board.tasks_done }} / {{ l.board.tasks_kept }}){% else %}manquant{% endif %}</td>
+          <td>{{ l.next_action or '—' }}</td>
+          <td class="date">{{ l.board.budget_actual_cad | cad if l.board.has_costs else 'manquant' }}</td>
+          <td><a href="/projects/{{ l.project.id }}/report">Rapport</a></td></tr>
     {% endfor %}
     </tbody>
   </table></div>

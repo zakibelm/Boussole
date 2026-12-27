@@ -1,0 +1,43 @@
+{% set status_names = {'todo': 'À faire', 'in_progress': 'En cours', 'waiting': 'En attente', 'done': 'Terminé'} %}
+
+{% macro segments(board, legend=false) %}
+<div class="segments" role="img" aria-label="{% for s in board.segments %}{{ s.label }} : {{ s.count }}. {% endfor %}">
+  {% for s in board.segments if s.count %}<span class="s-{{ s.status.value }}" style="flex-grow:{{ s.count }}" title="{{ s.label }} : {{ s.count }}"></span>{% endfor %}
+</div>
+{% if legend %}<ul class="legend">{% for s in board.segments %}<li><i class="s-{{ s.status.value }}"></i>{{ s.label }} : {{ s.count }}</li>{% endfor %}</ul>{% endif %}
+{% endmacro %}
+
+{% macro gantt(g, unit) %}
+{% if g.bars %}
+<div class="gantt">
+  <div class="g-row g-axis"><span></span><div class="g-track">{% for t in g.ticks %}<span class="g-tick" style="left:{{ t.left_pct }}%">{{ t.label }}</span>{% endfor %}</div></div>
+  {% for b in g.bars %}
+  <div class="g-row">
+    <span class="g-label">{% if b.url %}<a href="{{ b.url }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span>
+    <div class="g-track" title="{{ b.label }} : {{ b.period }}{{ ', en retard' if b.late else '' }}">
+      {% for t in g.ticks %}<span class="g-line" style="left:{{ t.left_pct }}%"></span>{% endfor %}
+      <span class="g-today" style="left:{{ g.today_pct }}%"></span>
+      <span class="g-bar {{ 's-' ~ b.status.value if b.status else 's-in_progress' }}" style="left:{{ b.left_pct }}%; width:{{ b.width_pct }}%"></span>
+    </div>
+    <span class="g-date muted">{{ b.period }}{% if b.late %} <span class="badge badge-alert">en retard</span>{% endif %}</span>
+  </div>
+  {% endfor %}
+</div>
+<ul class="legend">{% if g.bars[0].status %}{% for v, n in status_names.items() %}<li><i class="s-{{ v }}"></i>{{ n }}</li>{% endfor %}{% endif %}<li><i class="today"></i>Aujourd'hui</li></ul>
+{% endif %}
+{% if g.undated %}<p class="muted">{{ g.undated }} {{ unit }} sans date, donc absent(s) du Gantt.</p>{% elif not g.bars %}<p class="muted">Rien à placer pour l'instant.</p>{% endif %}
+{% endmacro %}
+
+{% macro cost_bar(planned, actual, top) %}
+<div class="cost-bar" title="Prévu : {{ planned | cad }}. Réel : {{ actual | cad }}.">
+  <span class="planned" style="width:{{ (planned / top * 100) | round(1) if top else 0 }}%"></span>
+  <span class="actual {{ 'over' if planned and actual > planned else '' }}" style="width:{{ (actual / top * 100) | round(1) if top else 0 }}%"></span>
+</div>
+{% endmacro %}
+{% macro cost_legend() %}<ul class="legend"><li><i class="planned"></i>Prévu</li><li><i class="s-in_progress"></i>Réel</li><li><i class="over"></i>Réel au-dessus du prévu</li></ul>{% endmacro %}
+
+{% macro rhythm(weeks) %}
+<div class="weeks" role="img" aria-label="Actions terminées par semaine : {% for w in weeks %}{{ w.label }}, {{ w.done }}. {% endfor %}">
+  {% for w in weeks %}<div title="Semaine du {{ w.label }} : {{ w.done }} terminée(s)"><b>{{ w.done or '' }}</b><span style="height:{{ w.height_pct * 0.8 }}px"></span><small>{{ w.label }}</small></div>{% endfor %}
+</div>
+{% endmacro %}

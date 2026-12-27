@@ -10,7 +10,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from boussole.api import obstacle_routes, project_routes, settings_routes, task_routes
+from boussole.api import (
+    obstacle_routes,
+    project_routes,
+    settings_routes,
+    task_routes,
+    tracking_routes,
+)
 from boussole.api.csrf import KnownHostMiddleware, SameOriginMiddleware
 from boussole.api.services import Services, build_services
 from boussole.config import load_config
@@ -35,6 +41,7 @@ def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()
     app.include_router(project_routes.router)
     app.include_router(obstacle_routes.router)
     app.include_router(task_routes.router)
+    app.include_router(tracking_routes.router)
 
     @app.get("/", include_in_schema=False)
     def home() -> RedirectResponse:

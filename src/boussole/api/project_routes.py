@@ -22,6 +22,7 @@ from boussole.platform.llm_gateway.port import GatewayError
 from boussole.projects.assistant import DecisionRefusedError, ProjectAssistant, Signer
 from boussole.projects.lifecycle import ProjectRefusedError
 from boussole.projects.overview import build_overview
+from boussole.projects.timeline import rhythm, task_gantt, upcoming
 
 router = APIRouter(prefix="/projects")
 _AI_ERRORS = (
@@ -82,7 +83,7 @@ def create_project(
 
 @router.get("/{project_id}", response_class=HTMLResponse)
 def project_page(request: Request, project_id: uuid.UUID) -> HTMLResponse:
-    return _project(request, project_id)
+    return project_view(request, project_id)
 
 
 @router.post("/{project_id}/edit")
@@ -98,7 +99,7 @@ def edit(
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
     except (ValueError, ProjectRefusedError, MissingSigningKeyError) as exc:
-        return _project(request, project_id, error=_error(exc))
+        return project_view(request, project_id, error=_error(exc))
     return RedirectResponse(f"/projects/{project_id}", status_code=303)
 
 
@@ -112,7 +113,7 @@ def remove(
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
     except (ValueError, ProjectRefusedError, MissingSigningKeyError) as exc:
-        return _project(request, project_id, error=_error(exc))
+        return project_view(request, project_id, error=_error(exc))
     return RedirectResponse("/projects", status_code=303)
 
 
@@ -123,8 +124,8 @@ def propose(request: Request, project_id: uuid.UUID) -> HTMLResponse:
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
     except (*_AI_ERRORS, MissingSigningKeyError) as exc:
-        return _project(request, project_id, error=f"Proposition impossible : {_error(exc)}")
-    return _project(request, project_id, notice="Nouvelle proposition du sélecteur.")
+        return project_view(request, project_id, error=f"Proposition impossible : {_error(exc)}")
+    return project_view(request, project_id, notice="Nouvelle proposition du sélecteur.")
 
 
 @router.post("/{project_id}/decisions/{decision_id}", response_class=HTMLResponse)
@@ -147,8 +148,8 @@ def decide(
     except KeyError:
         raise HTTPException(404, "Décision inconnue") from None
     except (ValueError, DecisionRefusedError, MissingSigningKeyError) as exc:
-        return _project(request, project_id, error=_error(exc))
-    return _project(request, project_id, notice="Décision enregistrée et journalisée.")
+        return project_view(request, project_id, error=_error(exc))
+    return project_view(request, project_id, notice="Décision enregistrée et journalisée.")
 
 
 @router.post("/{project_id}/ask", response_class=HTMLResponse, dependencies=HAS_ROLE)
@@ -168,24 +169,36 @@ def ask(
 
 
 def _projects(request: Request, **extra: Any) -> HTMLResponse:
-    overview = build_overview(assistant_for(request).projects, date.today())
-    return render(request, "projects.html", overview=overview, **extra)
+    projects, today = assistant_for(request).projects, date.today()
+    return render(
+        request,
+        "projects.html",
+        overview=build_overview(projects, today),
+        upcoming=upcoming(projects.tasks.list(), today),
+        today=today,
+        **extra,
+    )
 
 
-def _project(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLResponse:
+def project_view(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLResponse:
     assistant = assistant_for(request)
     try:
         project = assistant.projects.get(project_id)
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
+    today = date.today()
+    tasks = assistant.projects.tasks.list(project_id)
     return render(
         request,
         "project.html",
         project=project,
-        board=assistant.projects.dashboard(project_id, date.today()),
+        board=assistant.projects.dashboard(project_id, today),
         obstacles=assistant.projects.obstacles.active(project_id),
         columns=assistant.projects.tasks.board(project_id),
-        today=date.today(),
+        today=today,
+        gantt=task_gantt(tasks, today),
+        weeks=rhythm(tasks, today),
+        costs=assistant.projects.costs.lines(project_id),
         can_remove=signer(request).role == "pmo",
         **extra,
     )

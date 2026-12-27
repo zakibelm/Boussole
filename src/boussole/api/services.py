@@ -16,7 +16,7 @@ from boussole.agents.answer import Answerer, MissingApiKeyError
 from boussole.agents.catalog import Catalog, load_catalog
 from boussole.agents.pmbok_skills import PmbokSkills, load_pmbok_skills
 from boussole.config import AppConfig
-from boussole.core.database import make_engine
+from boussole.core.database import add_missing_columns, make_engine
 from boussole.core.enums import ActionClass
 from boussole.core.models import Base
 from boussole.platform.audit.log import (
@@ -150,6 +150,7 @@ def open_database(config: AppConfig) -> sessionmaker[Session]:
     engine = make_engine(config.database_url)
     if config.is_lightweight:
         Base.metadata.create_all(engine)
+        add_missing_columns(engine)
         create_audit_table(engine)
     return sessionmaker(engine, expire_on_commit=False)
 

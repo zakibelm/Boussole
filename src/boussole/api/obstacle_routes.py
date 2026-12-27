@@ -1,14 +1,12 @@
 """Pages Obstacles : qui bloque quoi, depuis quand, et l'histoire de chaque obstacle."""
 
-import re
 import uuid
-from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from boussole.api.forms import parse_date, signer
+from boussole.api.forms import parse_amount, parse_date, signer
 from boussole.api.project_routes import assistant_for, render
 from boussole.core.enums import ObstacleStatus, ObstacleStep
 from boussole.platform.audit.log import MissingSigningKeyError
@@ -21,7 +19,6 @@ from boussole.projects.obstacles import (
 
 router = APIRouter(prefix="/obstacles")
 _REFUSALS = (ValueError, ObstacleRefusedError, MissingSigningKeyError)
-_AMOUNT = re.compile(r"\d{1,11}([.,]\d{1,2})?")
 
 
 @router.get("", response_class=HTMLResponse)
@@ -56,7 +53,7 @@ def report(
             blocked_person,
             stops_work,
             parse_date(needed_by),
-            _amount(amount),
+            parse_amount(amount),
             note,
         )
         obstacle_id = assistant.obstacles.report(new, signer(request))
@@ -137,13 +134,3 @@ def _detail(request: Request, obstacle_id: uuid.UUID, **extra: object) -> HTMLRe
         is_blocked_person=person.approver.casefold() == obstacle.blocked_person.casefold(),
         **extra,
     )
-
-
-def _amount(raw: str) -> Decimal | None:
-    """« 12 500,50 » : espaces et virgule acceptés, jamais de montant négatif."""
-    compact = re.sub(r"[\s$]", "", raw)
-    if not compact:
-        return None
-    if not _AMOUNT.fullmatch(compact):
-        raise ValueError("Montant invalide : écris un nombre en dollars, par exemple 12 500,50.")
-    return Decimal(compact.replace(",", "."))

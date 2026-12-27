@@ -24,8 +24,9 @@ from boussole.core.models import (
     Risk,
     Task,
 )
+from boussole.projects.costs import CostRepository
 from boussole.projects.obstacles import ObstacleRepository
-from boussole.projects.tasks import TaskRepository
+from boussole.projects.tasks import COLUMNS, TaskRepository
 
 CRITICAL_RISK_SCORE = 15  # probabilité × impact, échelles de 1 à 5
 APPROACH_LABELS = {
@@ -75,6 +76,13 @@ class RiskLine:
 
 
 @dataclass(frozen=True)
+class Segment:
+    status: WorkStatus
+    label: str
+    count: int
+
+
+@dataclass(frozen=True)
 class Dashboard:
     deliverables_total: int
     deliverables_done: int
@@ -100,6 +108,14 @@ class Dashboard:
     def tasks_kept(self) -> int:
         """Les actions retirées ne comptent pas dans l'avancement."""
         return self.tasks_total - self.tasks_by_status.get(WorkStatus.CANCELLED, 0)
+
+    @property
+    def segments(self) -> tuple[Segment, ...]:
+        return tuple(Segment(s, n, self.tasks_by_status.get(s, 0)) for s, n in COLUMNS.items())
+
+    @property
+    def has_costs(self) -> bool:
+        return bool(self.budget_planned_cad or self.budget_actual_cad)
 
     @property
     def progress_pct(self) -> int | None:
@@ -142,6 +158,7 @@ class ProjectRepository:
         self._sessions = sessions
         self.obstacles = ObstacleRepository(sessions)
         self.tasks = TaskRepository(sessions)
+        self.costs = CostRepository(sessions)
 
     def create(self, name: str, description: str) -> uuid.UUID:
         name = name.strip()
