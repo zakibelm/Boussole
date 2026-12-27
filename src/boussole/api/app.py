@@ -1,5 +1,6 @@
 """Application web de Boussole : une seule API pour tous les canaux."""
 
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -9,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from boussole.api import project_routes, settings_routes
+from boussole.api import obstacle_routes, project_routes, settings_routes
 from boussole.api.csrf import SameOriginMiddleware
 from boussole.api.services import Services, build_services
 from boussole.config import load_config
@@ -26,9 +27,11 @@ def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()
     app.state.services = services
     app.state.templates = Jinja2Templates(directory=TEMPLATES)
     app.state.templates.env.filters["md"] = markdown.render
+    app.state.templates.env.filters["cad"] = _cad
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     app.include_router(settings_routes.router)
     app.include_router(project_routes.router)
+    app.include_router(obstacle_routes.router)
 
     @app.get("/", include_in_schema=False)
     def home() -> RedirectResponse:
@@ -50,6 +53,12 @@ def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()
         )
 
     return app
+
+
+def _cad(amount: Decimal) -> str:
+    """12500.50 -> « 12 500,50 $ »; les cents seulement s'il y en a."""
+    text = f"{amount:,.2f}".replace(",", "\u202f").replace(".", ",").removesuffix(",00")
+    return f"{text}\u00a0$"
 
 
 def _error_page(request: Request, status: int, message: str) -> HTMLResponse:

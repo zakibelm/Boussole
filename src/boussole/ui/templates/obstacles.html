@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Obstacles · Z12 PM{% endblock %}
+{% block content %}
+<h1>Obstacles</h1>
+<p class="lead">Ce qui bloque, chez qui, depuis quand.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if loads %}
+<section class="card">
+  <h2>Chez qui ça attend</h2>
+  <div class="tiles">
+    {% for l in loads %}
+    <div class="tile {{ 'alert' if l.oldest_days >= 7 else '' }}"><span class="big">{{ l.count }}</span>
+      <a href="/obstacles?{{ {'project': selected.project, 'holder': l.holder} | urlencode }}">{{ l.holder }}</a>, le plus ancien : {{ l.oldest_days }} j</div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Liste</h2>
+  <form method="get" action="/obstacles" class="row" style="margin-bottom:12px">
+    <select name="project" aria-label="Projet"><option value="">Tous les projets</option>
+      {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if p.id | string == selected.project else '' }}>{{ p.name }}</option>{% endfor %}</select>
+    <select name="holder" aria-label="Chez qui"><option value="">Chez tout le monde</option>
+      {% for h in holders %}<option {{ 'selected' if h == selected.holder else '' }}>{{ h }}</option>{% endfor %}</select>
+    <select name="show" aria-label="État">
+      {% for value, label in [('active', 'En cours'), ('done', 'Réglés'), ('all', 'Tous')] %}<option value="{{ value }}" {{ 'selected' if value == selected.show else '' }}>{{ label }}</option>{% endfor %}</select>
+    <button type="submit">Filtrer</button>
+  </form>
+  {% if obstacles %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Obstacle</th><th>Projet</th><th>État</th><th>Chez</th><th>Depuis</th><th>Requis le</th><th>Montant</th></tr></thead>
+    <tbody>
+    {% for o in obstacles %}
+      <tr><td><a href="/obstacles/{{ o.id }}">{{ o.title }}</a>{% if o.stops_work and o.active %} <span class="badge badge-alert">arrête le travail</span>{% endif %}</td>
+          <td>{{ o.project_name }}</td>
+          <td><span class="badge {{ '' if o.active else 'badge-ok' }}">{{ o.status_label }}</span></td>
+          <td>{{ o.holder if o.active else '—' }}</td>
+          <td>{{ o.days_held ~ ' j' if o.active else '—' }}</td>
+          <td class="date {{ 'error' if o.overdue else '' }}">{{ o.needed_by or '—' }}{{ ' (dépassé)' if o.overdue else '' }}</td>
+          <td>{{ o.amount_cad | cad if o.amount_cad is not none else '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Aucun obstacle ici.</p>{% endif %}
+</section>
+
+<section class="card" id="nouveau">
+  <h2>Signaler un obstacle</h2>
+  {% if projects %}
+  <form method="post" action="/obstacles">
+    <div class="fields">
+      <label>Projet<select name="project_id" required>
+        {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if p.id | string == selected.project else '' }}>{{ p.name }}</option>{% endfor %}</select></label>
+      <label>Ce qui bloque<input type="text" name="title" required maxlength="300" value="{{ draft.title }}"></label>
+      <label>De qui on attend l'action<input type="text" name="holder" list="holders" required maxlength="120" placeholder="Un service ou un rôle" value="{{ draft.holder }}"></label>
+      <label>Personne bloquée (elle confirmera la fin)<input type="text" name="blocked_person" maxlength="120" value="{{ draft.blocked_person or operator }}"></label>
+      <label>Requis le (facultatif)<input type="date" name="needed_by" value="{{ draft.needed_by }}"></label>
+      <label>Montant en jeu, $ CA (facultatif)<input type="text" name="amount" inputmode="decimal" value="{{ draft.amount }}"></label>
+    </div>
+    <p><textarea class="short" name="note" aria-label="Détails" placeholder="Détails (facultatif)">{{ draft.note }}</textarea></p>
+    <p><label><input type="checkbox" name="stops_work" value="true" {{ 'checked' if draft.stops_work else '' }}> Le travail est arrêté</label></p>
+    <button class="primary" type="submit">Signaler</button>
+  </form>
+  <datalist id="holders">{% for h in holders %}<option value="{{ h }}">{% endfor %}</datalist>
+  {% else %}<p class="muted"><a href="/projects">Crée d'abord un projet.</a></p>{% endif %}
+</section>
+{% endblock %}

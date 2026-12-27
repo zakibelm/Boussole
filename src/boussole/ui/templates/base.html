@@ -40,7 +40,7 @@
             padding: 20px; margin-bottom: 20px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     input.model-search { display: block; width: 100%; margin-bottom: 4px; }
-    input[type=text], input[type=password], input[type=search], input[list], textarea, select {
+    input[type=text], input[type=password], input[type=search], input[type=date], input[list], textarea, select {
       font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
       border-radius: 6px; padding: 7px 10px; }
     textarea { width: 100%; min-height: 140px; resize: vertical; font-family: ui-monospace, Consolas, monospace;
@@ -88,10 +88,22 @@
     ol.sources li.cited { font-weight: 600; }
     .htmx-indicator { display: none; } .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
     label select { margin-left: 6px; }
+    select { max-width: 100%; }
+    td.date { white-space: nowrap; }
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .fields label { font-size: 13px; color: var(--muted); }
+    .fields input, .fields select { display: block; width: 100%; margin: 4px 0 0; }
+    .badge-alert { border-color: var(--err); color: var(--err); font-weight: 600; }
+    .badge-ok { border-color: var(--ok); color: var(--ok); }
+    a.badge { text-decoration: none; }
+    textarea.short { min-height: 70px; font-family: inherit; font-size: 15px; }
+    ol.steps { list-style: none; margin: 0; padding: 0; }
+    ol.steps li { border-left: 3px solid var(--line); padding: 0 0 14px 14px; }
+    ol.steps p { margin: 4px 0 0; white-space: pre-wrap; }
   </style>
 </head>
 <body>
-  <header><span class="logo"><img src="/static/z12-pm-logo-112.png" alt="Z12 PM" width="56" height="56"></span><nav><a href="/projects">Projets</a><a href="/settings">Paramètres</a>Opérateur : {{ operator }}</nav></header>
+  <header><span class="logo"><img src="/static/z12-pm-logo-112.png" alt="Z12 PM" width="56" height="56"></span><nav><a href="/projects">Projets</a><a href="/obstacles">Obstacles</a><a href="/settings">Paramètres</a>Opérateur : {{ operator }}</nav></header>
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>

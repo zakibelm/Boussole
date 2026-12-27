@@ -27,6 +27,16 @@
 </section>
 
 <section class="card">
+  <h2>Obstacles en cours</h2>
+  {% if obstacles %}
+  <ul>{% for o in obstacles %}<li><a href="/obstacles/{{ o.id }}">{{ o.title }}</a> : chez {{ o.holder }} depuis {{ o.days_held }} j
+    {% if o.stops_work %}<span class="badge badge-alert">arrête le travail</span>{% endif %}
+    {% if o.status.value == 'to_confirm' %}<span class="badge">à confirmer</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">Aucun obstacle en cours.</p>{% endif %}
+  <p><a href="/obstacles?project={{ project.id }}#nouveau">Signaler un obstacle</a></p>
+</section>
+
+<section class="card">
   <h2>Approche du projet</h2>
   {% if pending %}
     <p><strong>Proposition du sélecteur : {{ pending.title }}</strong> <span class="muted">— en attente de ta décision</span></p>

@@ -42,6 +42,11 @@ actions:
     level: assistance
     approvers: [project_manager, pmo]
     description: Ajouter ou modifier un risque
+  update_obstacle:
+    class: reversible_write
+    level: assistance
+    approvers: [team_member, project_manager, pmo]
+    description: Signaler un obstacle, le transmettre, le retourner ou confirmer sa fin
   recommend_approach:
     class: reversible_write
     level: augmentation
