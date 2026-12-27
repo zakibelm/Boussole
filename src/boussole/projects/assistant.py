@@ -16,6 +16,7 @@ from boussole.core.enums import Approach, DecisionStatus
 from boussole.platform.guardrails.gate import ActionGate
 from boussole.platform.guardrails.policy import ActionRequest, Approval, Verdict
 from boussole.platform.memory_rag.port import PageRange
+from boussole.projects.obstacles import ObstacleDesk
 from boussole.projects.repository import APPROACH_LABELS, ProjectRepository
 
 SELECTOR = "selector"
@@ -77,6 +78,7 @@ class ProjectAssistant:
         """`intake_pages` : parties du livre sur le choix de l'approche, pour que la
         proposition cite le bon chapitre plutôt que tout le livre."""
         self.projects = projects
+        self.obstacles = ObstacleDesk(projects.obstacles, gate)
         self._gate = gate
         self._answerer = answerer
         self._intake_pages = intake_pages

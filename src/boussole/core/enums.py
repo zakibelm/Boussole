@@ -46,6 +46,24 @@ class DecisionStatus(StrEnum):
     REJECTED = "rejected"
 
 
+class ObstacleStatus(StrEnum):
+    OPEN = "open"  # quelqu'un doit agir : le détenteur
+    TO_CONFIRM = "to_confirm"  # annoncé débloqué, la personne bloquée doit le confirmer
+    RESOLVED = "resolved"
+
+
+class ObstacleStep(StrEnum):
+    """Étapes de l'histoire d'un obstacle, jamais réécrites."""
+
+    REPORTED = "reported"
+    HANDED = "handed"
+    RETURNED = "returned"
+    RELEASED = "released"
+    CONFIRMED = "confirmed"
+    REOPENED = "reopened"
+    COMMENTED = "commented"
+
+
 class ResourceKind(StrEnum):
     HUMAN = "human"
     EQUIPMENT = "equipment"

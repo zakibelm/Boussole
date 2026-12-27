@@ -19,6 +19,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -29,6 +30,8 @@ from boussole.core.enums import (
     Approach,
     DecisionStatus,
     KnowledgeSource,
+    ObstacleStatus,
+    ObstacleStep,
     ResourceKind,
     RiskStatus,
     WorkStatus,
@@ -181,6 +184,49 @@ class Decision(_ProjectScoped, Base):
     decided_by: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reason: Mapped[str | None] = mapped_column(Text)
+
+
+class Obstacle(_ProjectScoped, Base):
+    """Ce qui bloque le travail maintenant, chez qui, depuis quand (ADR 0011)."""
+
+    __tablename__ = "obstacles"
+    __table_args__ = (
+        CheckConstraint("amount_cad IS NULL OR amount_cad >= 0", name="amount_non_negative"),
+        CheckConstraint(
+            "status <> 'resolved' OR confirmed_by IS NOT NULL", name="confirmed_by_required"
+        ),
+    )
+
+    title: Mapped[str] = mapped_column(String(300))
+    status: Mapped[ObstacleStatus] = mapped_column(
+        _enum(ObstacleStatus), default=ObstacleStatus.OPEN
+    )
+    stops_work: Mapped[bool] = mapped_column(default=False)
+    blocked_person: Mapped[str] = mapped_column(String(120))
+    holder: Mapped[str] = mapped_column(String(120))
+    holder_since: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    needed_by: Mapped[date | None] = mapped_column(Date)
+    amount_cad: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    confirmed_by: Mapped[str | None] = mapped_column(String(120))
+    revision: Mapped[int] = mapped_column(default=1)
+
+
+class ObstacleEvent(_Entity, Base):
+    """Une étape de l'histoire d'un obstacle. Une correction est une nouvelle étape."""
+
+    __tablename__ = "obstacle_events"
+    __table_args__ = (UniqueConstraint("obstacle_id", "position"),)
+
+    obstacle_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("obstacles.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    step: Mapped[ObstacleStep] = mapped_column(_enum(ObstacleStep))
+    author: Mapped[str] = mapped_column(String(120))
+    holder: Mapped[str] = mapped_column(String(120))
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class AgentLogEntry(Base):

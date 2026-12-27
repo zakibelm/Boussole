@@ -7,13 +7,13 @@ Aucune donnée réelle : organisation, personnes et montants sont inventés.
 
 import sys
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from boussole.core.enums import RiskStatus, WorkStatus
-from boussole.core.models import BudgetLine, Deliverable, Risk, Task
+from boussole.core.enums import ObstacleStatus, ObstacleStep, RiskStatus, WorkStatus
+from boussole.core.models import BudgetLine, Deliverable, Obstacle, ObstacleEvent, Risk, Task
 from boussole.projects.repository import ProjectRepository
 
 NAME = "Démo · Portail client de la Coopérative Horizon (fictif)"
@@ -53,11 +53,56 @@ _BUDGET = [
     ("Hébergement et licences", "25000", "9500"),
 ]
 
+# titre, arrête le travail, personne bloquée, requis dans (jours), montant, histoire
+# (il y a n jours, étape, auteur, détenteur, note)
+_Story = list[tuple[int, ObstacleStep, str, str, str | None]]
+_OBSTACLES: list[tuple[str, bool, str, int, str | None, _Story]] = [
+    (
+        "Accès à la base de l'ancien hébergeur refusé",
+        True,
+        "Développeur principal",
+        3,
+        None,
+        [
+            (12, ObstacleStep.REPORTED, "Développeur principal", "TI interne", "Compte expiré."),
+            (9, ObstacleStep.HANDED, "TI interne", "Ancien hébergeur", "Demande envoyée."),
+        ],
+    ),
+    (
+        "Facture de l'intégrateur en attente de paiement",
+        False,
+        "Intégrateur externe",
+        10,
+        "18500",
+        [
+            (7, ObstacleStep.REPORTED, "Intégrateur externe", "Chef de projet", None),
+            (6, ObstacleStep.HANDED, "Chef de projet", "Finance", None),
+            (4, ObstacleStep.RETURNED, "Finance", "Chef de projet", "Bon de commande absent."),
+            (2, ObstacleStep.HANDED, "Chef de projet", "Finance", "Bon de commande joint."),
+        ],
+    ),
+    (
+        "Textes du libre-service à approuver",
+        False,
+        "Conceptrice",
+        5,
+        None,
+        [
+            (5, ObstacleStep.REPORTED, "Conceptrice", "Communications", None),
+            (1, ObstacleStep.RELEASED, "Communications", "Conceptrice", "Textes approuvés."),
+        ],
+    ),
+]
+
 
 def seed_demo(sessions: sessionmaker[Session], today: date) -> uuid.UUID:
     project_id = ProjectRepository(sessions).create(NAME, DESCRIPTION)
     with sessions.begin() as session:
         session.add_all(_rows(project_id, today))
+        for row, events in _obstacles(project_id, today):
+            session.add(row)
+            session.flush()
+            session.add_all(events)
     return project_id
 
 
@@ -84,6 +129,43 @@ def _rows(project_id: uuid.UUID, today: date) -> list[object]:
         for c, p, a in _BUDGET
     ]
     return rows
+
+
+def _obstacles(project_id: uuid.UUID, today: date) -> list[tuple[Obstacle, list[ObstacleEvent]]]:
+    midnight = datetime.combine(today, time(0), UTC)
+    found = []
+    for title, stops, person, due, amount, story in _OBSTACLES:
+        last_day, last_step, _, holder, _ = story[-1]
+        row = Obstacle(
+            id=uuid.uuid4(),
+            project_id=project_id,
+            title=title,
+            status=ObstacleStatus.TO_CONFIRM
+            if last_step is ObstacleStep.RELEASED
+            else ObstacleStatus.OPEN,
+            stops_work=stops,
+            blocked_person=person,
+            holder=holder,
+            holder_since=midnight - timedelta(days=last_day),
+            reported_at=midnight - timedelta(days=story[0][0]),
+            needed_by=today + timedelta(days=due),
+            amount_cad=Decimal(amount) if amount else None,
+            revision=len(story),
+        )
+        events = [
+            ObstacleEvent(
+                obstacle_id=row.id,
+                position=i,
+                at=midnight - timedelta(days=days),
+                step=step,
+                author=author,
+                holder=who,
+                note=note,
+            )
+            for i, (days, step, author, who, note) in enumerate(story, start=1)
+        ]
+        found.append((row, events))
+    return found
 
 
 def main() -> int:

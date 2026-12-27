@@ -37,6 +37,8 @@ Critère de sortie : validations humaines mesurées et valeur perçue positive.
 - Interface : chat et file de validations
 - [x] ★ Création d'un projet en une conversation (page Projets)
 - [x] ★ Tableau de bord par projet (livrables, tâches, retards, risques critiques, budget; chiffres tirés des données)
+- [x] Obstacles : qui bloque quoi, chez qui, depuis quand; la personne bloquée confirme la fin (ADR 0011)
+- [x] Vue d'ensemble des projets : état avec sa raison, liste « Urgent », données manquantes signalées (ADR 0011)
 - [x] ★ Chat limité au projet courant (fiche du projet transmise comme donnée, réponses citées)
 - ★ Configuration sans code : critères et pondérations du sélecteur, niveaux d'autonomie, modèles de projet
 - ★ API publique

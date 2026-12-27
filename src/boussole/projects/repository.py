@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from boussole.core.enums import ActionClass, Approach, DecisionStatus, RiskStatus, WorkStatus
 from boussole.core.models import BudgetLine, Decision, Deliverable, Project, Risk, Task
+from boussole.projects.obstacles import ObstacleRepository
 
 CRITICAL_RISK_SCORE = 15  # probabilité × impact, échelles de 1 à 5
 APPROACH_LABELS = {
@@ -70,6 +71,9 @@ class Dashboard:
     top_risks: tuple[RiskLine, ...]
     budget_planned_cad: Decimal
     budget_actual_cad: Decimal
+    deliverables_overdue: int = 0
+    obstacles_open: int = 0
+    obstacles: tuple[str, ...] = ()
 
     @property
     def tasks_total(self) -> int:
@@ -88,16 +92,19 @@ class Dashboard:
             or self.tasks_total
             or self.risks_open
             or self.budget_planned_cad
+            or self.obstacles_open
         ):
-            return "Aucune donnée saisie (livrables, tâches, risques, budget)."
+            return "Aucune donnée saisie (livrables, tâches, risques, budget, obstacles)."
         statuses = ", ".join(f"{s.value} {n}" for s, n in sorted(self.tasks_by_status.items()))
         risks = "; ".join(f"{r.title} (score {r.score})" for r in self.top_risks) or "aucun"
         pct = self.budget_consumed_pct
+        obstacles = "; ".join(self.obstacles) or "aucun"
         return (
             f"Livrables terminés : {self.deliverables_done} sur {self.deliverables_total}\n"
             f"Tâches : {self.tasks_total} ({statuses or 'aucune'}), en retard : "
             f"{self.tasks_overdue}\n"
             f"Risques ouverts : {self.risks_open}; critiques : {risks}\n"
+            f"Obstacles en cours : {self.obstacles_open}; {obstacles}\n"
             f"Budget : {self.budget_actual_cad} $ CA réels sur {self.budget_planned_cad} $ CA "
             f"prévus ({pct if pct is not None else '—'} %)"
         )
@@ -106,6 +113,7 @@ class Dashboard:
 class ProjectRepository:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
+        self.obstacles = ObstacleRepository(sessions)
 
     def create(self, name: str, description: str) -> uuid.UUID:
         name = name.strip()
@@ -210,6 +218,7 @@ class ProjectRepository:
                     func.coalesce(func.sum(BudgetLine.actual_cad), 0),
                 ).where(BudgetLine.project_id == project_id)
             ).one()
+        active = self.obstacles.active(project_id)
         ranked = sorted(risks, key=lambda r: r.probability * r.impact, reverse=True)
         return Dashboard(
             deliverables_total=len(deliverables),
@@ -224,10 +233,13 @@ class ProjectRepository:
             ),
             budget_planned_cad=Decimal(planned),
             budget_actual_cad=Decimal(actual),
+            deliverables_overdue=sum(_overdue(d, today) for d in deliverables),
+            obstacles_open=len(active),
+            obstacles=tuple(o.fact() for o in active[:5]),
         )
 
 
-def _overdue(task: Task, today: date) -> bool:
+def _overdue(task: Task | Deliverable, today: date) -> bool:
     finished = task.status in (WorkStatus.DONE, WorkStatus.CANCELLED)
     return task.due_date is not None and task.due_date < today and not finished
 

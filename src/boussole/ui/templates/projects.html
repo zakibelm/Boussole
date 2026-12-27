@@ -2,10 +2,60 @@
 {% block title %}Projets · Z12 PM{% endblock %}
 {% block content %}
 <h1>Projets</h1>
-<p class="lead">Décris ton projet : le sélecteur propose une approche en citant le PMBOK, et tu décides.</p>
+<p class="lead">L'état de chaque projet, calculé à partir des données saisies.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{% if overview.lines %}
+<section class="card">
+  <h2>Vue d'ensemble</h2>
+  <div class="tiles">
+    <div class="tile"><span class="big">{{ overview.lines | length }}</span>projets</div>
+    <div class="tile {{ 'alert' if overview.in_trouble else '' }}"><span class="big">{{ overview.in_trouble }}</span>bloqués ou en retard</div>
+    <div class="tile"><span class="big"><a href="/obstacles">{{ overview.obstacles_open }}</a></span>obstacles en cours</div>
+    <div class="tile"><span class="big">{{ overview.decisions_pending }}</span>décisions en attente</div>
+    <div class="tile"><span class="big">{{ overview.budget_pct ~ ' %' if overview.budget_pct is not none else 'manquant' }}</span>budget consommé{% if overview.budget_pct is not none and overview.without_budget %} ({{ overview.without_budget }} projet(s) sans budget saisi){% endif %}</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Urgent</h2>
+  {% if overview.urgent %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Quoi</th><th>Projet</th><th>Attendu</th><th>Depuis</th><th>Requis le</th><th>Montant</th></tr></thead>
+    <tbody>
+    {% for u in overview.urgent %}
+      <tr><td><a href="{{ u.url }}">{{ u.title }}</a></td><td>{{ u.project_name }}</td><td>{{ u.needed }}</td>
+          <td>{{ u.since_days ~ ' j' if u.since_days is not none else '—' }}</td>
+          <td class="date">{{ u.due or '—' }}</td><td>{{ u.amount_cad | cad if u.amount_cad is not none else '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Rien d'urgent.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Mes projets</h2>
+  {% if overview.lines %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Tâches</th><th>Budget</th><th>Approche</th></tr></thead>
+    <tbody>
+    {% for l in overview.lines %}
+      <tr><td><a href="/projects/{{ l.project.id }}">{{ l.project.name }}</a></td>
+          <td><span class="badge {{ 'badge-alert' if l.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if l.health.name == 'GOOD' else '' }}">{{ l.health.value }}</span></td>
+          <td>{{ l.reason }}</td>
+          <td>{{ l.board.tasks_by_status.get('done', 0) ~ ' / ' ~ l.board.tasks_total if l.board.tasks_total else 'manquant' }}</td>
+          <td>{{ l.board.budget_consumed_pct ~ ' %' if l.board.budget_consumed_pct is not none else 'manquant' }}</td>
+          <td><span class="badge">{{ l.project.approach_label }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Aucun projet pour l'instant.</p>{% endif %}
+</section>
 
 <section class="card">
   <h2>Nouveau projet</h2>
+  <p class="muted">Décris ton projet : le sélecteur propose une approche en citant le PMBOK, et tu décides.</p>
   <form method="post" action="/projects" onsubmit="this.querySelector('button').disabled=true;this.querySelector('.wait').hidden=false">
     <p><input type="text" name="name" required maxlength="200" placeholder="Nom du projet" aria-label="Nom du projet" style="width:100%"></p>
     <p><textarea name="description" rows="6" aria-label="Description du projet"
@@ -15,23 +65,6 @@
       <span class="wait muted" hidden>Le sélecteur lit le PMBOK… (environ 20 secondes)</span>
     </div>
   </form>
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
   <p class="muted">Seuls les extraits utiles du PMBOK et la fiche du projet partent vers un fournisseur sans rétention (ADR 0008).</p>
-</section>
-
-<section class="card">
-  <h2>Mes projets</h2>
-  {% if projects %}
-  <table>
-    <thead><tr><th>Projet</th><th>Approche</th><th>Créé le</th></tr></thead>
-    <tbody>
-    {% for p in projects %}
-      <tr><td><a href="/projects/{{ p.id }}">{{ p.name }}</a></td>
-          <td><span class="badge">{{ p.approach_label }}</span></td>
-          <td class="muted">{{ p.created_at.strftime('%Y-%m-%d') if p.created_at else '' }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}<p class="muted">Aucun projet pour l'instant.</p>{% endif %}
 </section>
 {% endblock %}

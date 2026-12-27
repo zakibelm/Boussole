@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ o.title }} · Z12 PM{% endblock %}
+{% block content %}
+<p class="muted"><a href="/obstacles">← Obstacles</a> · <a href="/projects/{{ o.project_id }}">{{ o.project_name }}</a></p>
+<h1>{{ o.title }}</h1>
+<p class="lead"><span class="badge {{ '' if o.active else 'badge-ok' }}">{{ o.status_label }}</span>
+  {% if o.stops_work and o.active %}<span class="badge badge-alert">arrête le travail</span>{% endif %}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<section class="card">
+  <div class="tiles">
+    {% if o.active %}
+    <div class="tile {{ 'alert' if o.urgent else '' }}"><span class="big">{{ o.holder }}</span>{{ 'doit confirmer' if to_confirm else 'doit agir' }}, depuis {{ o.days_held }} j</div>
+    {% else %}
+    <div class="tile"><span class="big">{{ o.confirmed_by }}</span>a confirmé la fin</div>
+    {% endif %}
+    <div class="tile"><span class="big">{{ o.blocked_person }}</span>personne bloquée</div>
+    <div class="tile {{ 'alert' if o.overdue else '' }}"><span class="big">{{ o.needed_by or '—' }}</span>requis le{{ ' (dépassé)' if o.overdue else '' }}</div>
+    <div class="tile"><span class="big">{{ o.amount_cad | cad if o.amount_cad is not none else '—' }}</span>montant en jeu</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Prochaine étape</h2>
+  <form method="post" action="/obstacles/{{ o.id }}">
+    <input type="hidden" name="revision" value="{{ o.revision }}">
+    <p><textarea class="short" name="note" aria-label="Note" placeholder="Ce qui a été fait, ou la raison (obligatoire pour retourner ou rouvrir)">{{ note }}</textarea></p>
+    {% if is_open %}
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" name="holder" list="holders" maxlength="120" aria-label="Transmettre à" placeholder="Transmettre à…" value="{{ to }}">
+      <button type="submit" name="step" value="handed">Transmettre</button>
+      <button type="submit" name="step" value="returned">Retourner à l'expéditeur</button>
+    </div>
+    {% endif %}
+    <div class="row">
+      {% if is_open %}<button class="primary" type="submit" name="step" value="released">C'est débloqué</button>{% endif %}
+      {% if to_confirm %}<button class="primary" type="submit" name="step" value="confirmed">{{ 'Je confirme, le travail a repris' if is_blocked_person else 'Confirmer pour ' ~ o.blocked_person }}</button>{% endif %}
+      {% if not is_open %}<button class="danger" type="submit" name="step" value="reopened">Toujours bloqué</button>{% endif %}
+      <button type="submit" name="step" value="commented">Commenter</button>
+    </div>
+    {% if is_open %}<p class="muted">« C'est débloqué » ne ferme pas l'obstacle : {{ o.blocked_person }} devra confirmer que le travail a repris.</p>{% endif %}
+    {% if to_confirm and not is_blocked_person %}<p class="muted">Un chef de projet ou le PMO peut confirmer à sa place, en écrivant comment il le sait.</p>{% endif %}
+  </form>
+  <datalist id="holders">{% for h in holders %}<option value="{{ h }}">{% endfor %}</datalist>
+</section>
+
+<section class="card">
+  <h2>Historique</h2>
+  <ol class="steps">
+    {% for e in history | reverse %}
+    <li><strong>{{ e.label }}</strong>{% if e.step.value in ('reported', 'handed', 'returned', 'reopened') %} → {{ e.holder }}{% endif %}
+      <span class="muted">par {{ e.author }}, {{ e.at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+      {% if e.note %}<p>{{ e.note }}</p>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}

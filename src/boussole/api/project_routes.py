@@ -15,6 +15,7 @@ from boussole.platform.audit.log import MissingSigningKeyError
 from boussole.platform.llm_gateway.budget import BudgetExceededError
 from boussole.platform.llm_gateway.port import GatewayError
 from boussole.projects.assistant import DecisionRefusedError, ProjectAssistant, Signer
+from boussole.projects.overview import build_overview
 from boussole.projects.repository import APPROACH_LABELS
 
 router = APIRouter(prefix="/projects")
@@ -28,14 +29,14 @@ _AI_ERRORS = (
 CHAT_EXCLUDED = {"skill_refiner"}
 
 
-def _assistant(request: Request) -> ProjectAssistant:
+def assistant_for(request: Request) -> ProjectAssistant:
     services: Services = request.app.state.services
     if services.projects is None:
         raise HTTPException(503, "Projets indisponibles")
     return services.projects
 
 
-def _render(request: Request, name: str, **context: Any) -> HTMLResponse:
+def render(request: Request, name: str, **context: Any) -> HTMLResponse:
     templates: Jinja2Templates = request.app.state.templates
     services: Services = request.app.state.services
     context.setdefault("operator", services.operator_for(request))
@@ -50,18 +51,18 @@ def _error(exc: Exception) -> str:
 
 @router.get("", response_class=HTMLResponse)
 def projects_page(request: Request) -> HTMLResponse:
-    return _render(request, "projects.html", projects=_assistant(request).projects.all())
+    return _projects(request)
 
 
 @router.post("")
 def create_project(
     request: Request, name: Annotated[str, Form()], description: Annotated[str, Form()] = ""
 ) -> Response:
-    assistant = _assistant(request)
+    assistant = assistant_for(request)
     try:
         project_id = assistant.projects.create(name, description)
     except ValueError as exc:
-        return _render(request, "projects.html", projects=assistant.projects.all(), error=str(exc))
+        return _projects(request, error=str(exc))
     try:
         assistant.propose_approach(project_id)
     except (*_AI_ERRORS, MissingSigningKeyError) as exc:
@@ -77,7 +78,7 @@ def project_page(request: Request, project_id: uuid.UUID) -> HTMLResponse:
 @router.post("/{project_id}/approach", response_class=HTMLResponse)
 def propose(request: Request, project_id: uuid.UUID) -> HTMLResponse:
     try:
-        _assistant(request).propose_approach(project_id)
+        assistant_for(request).propose_approach(project_id)
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
     except (*_AI_ERRORS, MissingSigningKeyError) as exc:
@@ -94,7 +95,7 @@ def decide(
     approach: Annotated[Approach, Form()] = Approach.UNDECIDED,
     reason: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    assistant = _assistant(request)
+    assistant = assistant_for(request)
     services: Services = request.app.state.services
     signer = Signer(services.operator_for(request), services.role_for(request))
     try:
@@ -117,28 +118,34 @@ def ask(
     agent: Annotated[str, Form()] = "selector",
 ) -> HTMLResponse:
     try:
-        answer = _assistant(request).ask(project_id, agent, question)
+        answer = assistant_for(request).ask(project_id, agent, question)
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
     except (ValueError, *_AI_ERRORS, MissingSigningKeyError) as exc:
-        return _render(request, "_answer.html", error=_error(exc))
-    return _render(request, "_answer.html", answer=answer, question=question)
+        return render(request, "_answer.html", error=_error(exc))
+    return render(request, "_answer.html", answer=answer, question=question)
+
+
+def _projects(request: Request, **extra: Any) -> HTMLResponse:
+    overview = build_overview(assistant_for(request).projects, date.today())
+    return render(request, "projects.html", overview=overview, **extra)
 
 
 def _project(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLResponse:
-    assistant = _assistant(request)
+    assistant = assistant_for(request)
     services: Services = request.app.state.services
     try:
         project = assistant.projects.get(project_id)
     except KeyError:
         raise HTTPException(404, "Projet inconnu") from None
-    return _render(
+    return render(
         request,
         "project.html",
         project=project,
         pending=assistant.projects.pending_decision(project_id),
         history=assistant.projects.decisions(project_id),
         board=assistant.projects.dashboard(project_id, date.today()),
+        obstacles=assistant.projects.obstacles.active(project_id),
         approaches=[a for a in Approach if a is not Approach.UNDECIDED],
         labels=APPROACH_LABELS,
         agents=[a for a in services.catalog.all_agents() if a.id not in CHAT_EXCLUDED],
