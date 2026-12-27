@@ -71,9 +71,12 @@ jobs:
           python-version: "3.12"
       - run: uv sync --frozen
       - name: Vulnérabilités des dépendances (pip-audit)
+        # Exception temporaire (2026-12-27) : CVE-2026-137940, pillow 13.0.0, sans correctif publié.
+        # Elle touche ImageMath, que ni Boussole ni fastembed n'appellent. À retirer dès
+        # qu'une version corrigée de pillow existe.
         run: |
           uv export --frozen --format requirements-txt --no-hashes --no-emit-project > requirements-audit.txt
-          uv run pip-audit --strict -r requirements-audit.txt
+          uv run pip-audit --strict --ignore-vuln CVE-2026-137940 -r requirements-audit.txt
       - name: Secrets dans l'historique (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:
