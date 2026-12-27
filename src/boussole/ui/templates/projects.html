@@ -12,8 +12,8 @@
     <div class="tile"><span class="big">{{ overview.lines | length }}</span>projets</div>
     <div class="tile {{ 'alert' if overview.in_trouble else '' }}"><span class="big">{{ overview.in_trouble }}</span>bloqués ou en retard</div>
     <div class="tile"><span class="big"><a href="/obstacles">{{ overview.obstacles_open }}</a></span>obstacles en cours</div>
-    <div class="tile"><span class="big">{{ overview.decisions_pending }}</span>décisions en attente</div>
-    <div class="tile"><span class="big">{{ overview.budget_pct ~ ' %' if overview.budget_pct is not none else 'manquant' }}</span>budget consommé{% if overview.budget_pct is not none and overview.without_budget %} ({{ overview.without_budget }} projet(s) sans budget saisi){% endif %}</div>
+    <div class="tile"><span class="big"><a href="/kanban">{{ overview.actions_open }}</a></span>actions à faire ou en cours</div>
+    {% if overview.budget_pct is not none %}<div class="tile"><span class="big">{{ overview.budget_pct ~ ' %' if overview.budget_pct is not none else 'manquant' }}</span>budget consommé{% if overview.budget_pct is not none and overview.without_budget %} ({{ overview.without_budget }} projet(s) sans budget saisi){% endif %}</div>{% endif %}
   </div>
 </section>
 
@@ -38,15 +38,14 @@
   <h2>Mes projets</h2>
   {% if overview.lines %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Tâches</th><th>Budget</th><th>Approche</th></tr></thead>
+    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Avancement</th><th>Prochaine action</th></tr></thead>
     <tbody>
     {% for l in overview.lines %}
       <tr><td><a href="/projects/{{ l.project.id }}">{{ l.project.name }}</a></td>
           <td><span class="badge {{ 'badge-alert' if l.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if l.health.name == 'GOOD' else '' }}">{{ l.health.value }}</span></td>
           <td>{{ l.reason }}</td>
-          <td>{{ l.board.tasks_by_status.get('done', 0) ~ ' / ' ~ l.board.tasks_total if l.board.tasks_total else 'manquant' }}</td>
-          <td>{{ l.board.budget_consumed_pct ~ ' %' if l.board.budget_consumed_pct is not none else 'manquant' }}</td>
-          <td><span class="badge">{{ l.project.approach_label }}</span></td></tr>
+          <td class="date">{% if l.board.progress_pct is not none %}<div class="meter"><span style="width:{{ l.board.progress_pct }}%"></span></div>{{ l.board.progress_pct }} % ({{ l.board.tasks_done }} / {{ l.board.tasks_kept }}){% else %}manquant{% endif %}</td>
+          <td>{{ l.next_action or '—' }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
@@ -55,16 +54,10 @@
 
 <section class="card">
   <h2>Nouveau projet</h2>
-  <p class="muted">Décris ton projet : le sélecteur propose une approche en citant le PMBOK, et tu décides.</p>
-  <form method="post" action="/projects" onsubmit="this.querySelector('button').disabled=true;this.querySelector('.wait').hidden=false">
+  <form method="post" action="/projects">
     <p><input type="text" name="name" required maxlength="200" placeholder="Nom du projet" aria-label="Nom du projet" style="width:100%"></p>
-    <p><textarea name="description" rows="6" aria-label="Description du projet"
-       placeholder="Livrables, contraintes (dates, normes, contrat), incertitudes, équipe, budget…"></textarea></p>
-    <div class="row">
-      <button class="primary" type="submit">Créer et demander l'approche</button>
-      <span class="wait muted" hidden>Le sélecteur lit le PMBOK… (environ 20 secondes)</span>
-    </div>
+    <p><textarea class="short" name="description" rows="3" aria-label="Description du projet" placeholder="Où en est le projet, en quelques mots"></textarea></p>
+    <button class="primary" type="submit">Créer</button>
   </form>
-  <p class="muted">Seuls les extraits utiles du PMBOK et la fiche du projet partent vers un fournisseur sans rétention (ADR 0008).</p>
 </section>
 {% endblock %}

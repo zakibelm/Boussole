@@ -227,7 +227,7 @@ def test_health_gives_the_worst_state_and_its_reason(sessions: sessionmaker[Sess
         return line.health, line.reason
 
     pid = repo.create("P", "")
-    assert health(pid) == (Health.MISSING, "À saisir : livrables, tâches, budget")
+    assert health(pid) == (Health.MISSING, "Aucune action saisie")
     with sessions.begin() as session:
         session.add(Task(project_id=pid, title="T", status=WorkStatus.DONE))
         session.add(Deliverable(project_id=pid, name="L", due_date=today + timedelta(days=1)))

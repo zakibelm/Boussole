@@ -180,3 +180,16 @@ rm -rf "$T"
 ```
 
 Attendu : « Journal intègre ».
+
+## Charger de vrais projets
+
+Le fichier JSON contient des données réelles : il ne va jamais dans le dépôt. Faire une
+sauvegarde avant d'écrire. Sans `--write`, la commande dit seulement ce qu'elle ajouterait.
+
+```bash
+docker cp projets.json CONTENEUR:/tmp/projets.json
+docker exec CONTENEUR python -m boussole.projects.load /tmp/projets.json --by zaki
+docker exec CONTENEUR python -m boussole.projects.load /tmp/projets.json --by zaki --write
+```
+
+La relancer est sans danger : elle n'ajoute que les titres absents.

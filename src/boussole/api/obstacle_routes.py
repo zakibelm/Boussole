@@ -2,18 +2,16 @@
 
 import re
 import uuid
-from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from boussole.api.forms import parse_date, signer
 from boussole.api.project_routes import assistant_for, render
-from boussole.api.services import Services
 from boussole.core.enums import ObstacleStatus, ObstacleStep
 from boussole.platform.audit.log import MissingSigningKeyError
-from boussole.platform.guardrails.policy import Approval
 from boussole.projects.obstacles import (
     Move,
     NewObstacle,
@@ -57,11 +55,11 @@ def report(
             holder,
             blocked_person,
             stops_work,
-            _date(needed_by),
+            parse_date(needed_by),
             _amount(amount),
             note,
         )
-        obstacle_id = assistant.obstacles.report(new, _signer(request))
+        obstacle_id = assistant.obstacles.report(new, signer(request))
     except _REFUSALS as exc:
         draft = {
             "title": title,
@@ -92,7 +90,7 @@ def move(
 ) -> Response:
     try:
         assistant_for(request).obstacles.move(
-            obstacle_id, Move(step, revision, note, holder), _signer(request)
+            obstacle_id, Move(step, revision, note, holder), signer(request)
         )
     except KeyError:
         raise HTTPException(404, "Obstacle inconnu") from None
@@ -127,7 +125,7 @@ def _detail(request: Request, obstacle_id: uuid.UUID, **extra: object) -> HTMLRe
         obstacle = repo.get(obstacle_id)
     except KeyError:
         raise HTTPException(404, "Obstacle inconnu") from None
-    signer = _signer(request)
+    person = signer(request)
     return render(
         request,
         "obstacle.html",
@@ -136,21 +134,9 @@ def _detail(request: Request, obstacle_id: uuid.UUID, **extra: object) -> HTMLRe
         holders=repo.holders(),
         is_open=obstacle.status is ObstacleStatus.OPEN,
         to_confirm=obstacle.status is ObstacleStatus.TO_CONFIRM,
-        is_blocked_person=signer.approver.casefold() == obstacle.blocked_person.casefold(),
+        is_blocked_person=person.approver.casefold() == obstacle.blocked_person.casefold(),
         **extra,
     )
-
-
-def _signer(request: Request) -> Approval:
-    services: Services = request.app.state.services
-    return Approval(services.operator_for(request), services.role_for(request))
-
-
-def _date(raw: str) -> date | None:
-    try:
-        return date.fromisoformat(raw) if raw.strip() else None
-    except ValueError:
-        raise ValueError("Date invalide : utilise le format AAAA-MM-JJ.") from None
 
 
 def _amount(raw: str) -> Decimal | None:

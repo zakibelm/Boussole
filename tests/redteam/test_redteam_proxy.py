@@ -57,7 +57,9 @@ def client(projects: ProjectRepository) -> TestClient:
 
 
 @pytest.mark.parametrize("host", ["autre.example", "127.0.0.1:8000", "pm.example.pirate.test", ""])
-@pytest.mark.parametrize("path", ["/projects", "/settings", "/obstacles", "/static/favicon.ico"])
+@pytest.mark.parametrize(
+    "path", ["/projects", "/kanban", "/settings", "/obstacles", "/static/favicon.ico"]
+)
 def test_another_site_cannot_choose_an_identity(client: TestClient, host: str, path: str) -> None:
     response = client.get(path, headers={"Host": host, "X-Remote-User": "zaki"})
     assert response.status_code == 421 and "zaki" not in response.text

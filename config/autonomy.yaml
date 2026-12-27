@@ -32,6 +32,11 @@ actions:
     class: reversible_write
     level: automation
     description: Changer le statut d'une tâche
+  edit_task:
+    class: reversible_write
+    level: assistance
+    approvers: [team_member, project_manager, pmo]
+    description: Ajouter une action ou la déplacer dans le Kanban
   draft_plan:
     class: reversible_write
     level: assistance

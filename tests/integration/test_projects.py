@@ -225,14 +225,17 @@ def test_home_leads_to_projects(client: TestClient) -> None:
     assert client.get("/", follow_redirects=False).headers["location"] == "/projects"
 
 
-def test_project_is_created_in_one_conversation(client: TestClient) -> None:
-    response = client.post("/projects", data={"name": "Portail", "description": "Lot 1 figé."})
-    assert (
-        response.status_code == 200
-        and "Proposition du sélecteur : Approche hybride" in response.text
-    )
-    assert "Valider" in response.text and "Guide test, section 4.2.3" in response.text
-    assert "Portail" in client.get("/projects").text
+def test_creating_a_project_is_direct_and_free(client: TestClient, model: ScriptedGateway) -> None:
+    page = client.post("/projects", data={"name": "Portail", "description": "Lot 1 livré."}).text
+    assert "Portail" in page and "Lot 1 livré." in page and "Kanban" in page
+    assert model.requests == []  # aucun appel payant (ADR 0012)
+
+
+def test_theory_is_not_on_the_pages(client: TestClient, assistant: ProjectAssistant) -> None:
+    project_id, _ = _proposed(assistant)
+    for url in ("/projects", f"/projects/{project_id}", "/kanban"):
+        page = client.get(url).text.lower()
+        assert not [w for w in ("approche", "pmbok", "hybride", "sélecteur") if w in page], url
 
 
 def test_human_decision_from_the_page(client: TestClient, assistant: ProjectAssistant) -> None:
@@ -241,7 +244,8 @@ def test_human_decision_from_the_page(client: TestClient, assistant: ProjectAssi
         f"/projects/{project_id}/decisions/{decision_id}",
         data={"verdict": "approve", "approach": "hybrid", "reason": ""},
     ).text
-    assert "Décision enregistrée" in page and "hybride" in page
+    assert "Décision enregistrée" in page
+    assert assistant.projects.get(project_id).approach is Approach.HYBRID
 
 
 def test_dashboard_and_chat_on_the_project_page(
@@ -262,7 +266,8 @@ def test_missing_key_is_explained_not_crashed(sessions: Sessions, gate: ActionGa
 
     assistant = ProjectAssistant(ProjectRepository(sessions), gate, no_key)
     client = TestClient(create_app(_services(assistant)))
-    page = client.post("/projects", data={"name": "Sans clé", "description": ""}).text
+    project_id = assistant.projects.create("Sans clé", "")
+    page = client.post(f"/projects/{project_id}/approach").text
     assert "Proposition impossible : Clé OpenRouter absente." in page
 
 

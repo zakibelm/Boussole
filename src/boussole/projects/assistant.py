@@ -18,6 +18,7 @@ from boussole.platform.guardrails.policy import ActionRequest, Approval, Verdict
 from boussole.platform.memory_rag.port import PageRange
 from boussole.projects.obstacles import ObstacleDesk
 from boussole.projects.repository import APPROACH_LABELS, ProjectRepository
+from boussole.projects.tasks import TaskDesk
 
 SELECTOR = "selector"
 RECOMMEND = "recommend_approach"
@@ -79,6 +80,7 @@ class ProjectAssistant:
         proposition cite le bon chapitre plutôt que tout le livre."""
         self.projects = projects
         self.obstacles = ObstacleDesk(projects.obstacles, gate)
+        self.tasks = TaskDesk(projects.tasks, gate)
         self._gate = gate
         self._answerer = answerer
         self._intake_pages = intake_pages

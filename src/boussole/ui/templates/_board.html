@@ -1,0 +1,20 @@
+{% macro board(columns, today, back, with_project=false) %}
+<div class="kanban">
+  {% for c in columns %}
+  <section class="column" aria-label="{{ c.label }}">
+    <h3>{{ c.label }} <span class="badge">{{ c.tasks | length }}</span></h3>
+    {% for t in c.tasks %}
+    <article class="task {{ 'late' if t.is_late(today) else '' }}">
+      {% if with_project %}<a class="project" href="/projects/{{ t.project_id }}">{{ t.project_name }}</a>{% endif %}
+      <p>{{ t.title }}</p>
+      {% if t.due_date %}<p class="muted">{{ 'En retard, prévu le' if t.is_late(today) else 'Pour le' }} {{ t.due_date }}</p>{% endif %}
+      <form method="post" action="/kanban/{{ t.id }}">
+        <input type="hidden" name="seen" value="{{ c.status.value }}"><input type="hidden" name="back" value="{{ back }}">
+        {% for to, label in t.moves %}<button type="submit" name="to" value="{{ to.value }}" aria-label="{{ label }} : {{ t.title }}">{{ label }}</button>{% endfor %}
+      </form>
+    </article>
+    {% else %}<p class="muted">Rien ici.</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endmacro %}

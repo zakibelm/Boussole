@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_board.html" import board %}
+{% block title %}Kanban · Z12 PM{% endblock %}
+{% block content %}
+<h1>Kanban</h1>
+<p class="lead">Les actions {{ 'de ' ~ selected.name if selected else 'de tous les projets' }}.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="get" action="/kanban" class="row" style="margin-bottom:16px">
+  <select name="project" aria-label="Projet"><option value="">Tous les projets</option>
+    {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if selected and p.id == selected.id else '' }}>{{ p.name }}</option>{% endfor %}</select>
+  <button type="submit">Afficher</button>
+</form>
+{{ board(columns, today, '' if selected else 'all', not selected) }}
+{% if projects %}
+<section class="card">
+  <h2>Ajouter une action</h2>
+  <form method="post" action="/kanban">
+    <div class="fields">
+      <label>Projet<select name="project_id" required>{% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if selected and p.id == selected.id else '' }}>{{ p.name }}</option>{% endfor %}</select></label>
+      <label>Action à faire<input type="text" name="title" required maxlength="300" value="{{ draft.title or '' }}"></label>
+      <label>Pour quand (facultatif)<input type="date" name="due" value="{{ draft.due or '' }}"></label>
+    </div>
+    <button class="primary" type="submit">Ajouter</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from boussole.core.enums import ActionClass, Approach, DecisionStatus, RiskStatus, WorkStatus
 from boussole.core.models import BudgetLine, Decision, Deliverable, Project, Risk, Task
 from boussole.projects.obstacles import ObstacleRepository
+from boussole.projects.tasks import TaskRepository
 
 CRITICAL_RISK_SCORE = 15  # probabilité × impact, échelles de 1 à 5
 APPROACH_LABELS = {
@@ -80,6 +81,20 @@ class Dashboard:
         return sum(self.tasks_by_status.values())
 
     @property
+    def tasks_done(self) -> int:
+        return self.tasks_by_status.get(WorkStatus.DONE, 0)
+
+    @property
+    def tasks_kept(self) -> int:
+        """Les actions retirées ne comptent pas dans l'avancement."""
+        return self.tasks_total - self.tasks_by_status.get(WorkStatus.CANCELLED, 0)
+
+    @property
+    def progress_pct(self) -> int | None:
+        """Part des actions terminées, arrondie vers le bas : 100 % veut dire tout fini."""
+        return self.tasks_done * 100 // self.tasks_kept if self.tasks_kept else None
+
+    @property
     def budget_consumed_pct(self) -> int | None:
         if not self.budget_planned_cad:
             return None
@@ -114,6 +129,7 @@ class ProjectRepository:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
         self.obstacles = ObstacleRepository(sessions)
+        self.tasks = TaskRepository(sessions)
 
     def create(self, name: str, description: str) -> uuid.UUID:
         name = name.strip()
