@@ -13,12 +13,14 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from boussole.agents.answer import AnswerRefusedError, MissingApiKeyError
+from boussole.api.forms import signer
 from boussole.api.services import OBSERVER, Services
 from boussole.core.enums import Approach
 from boussole.platform.audit.log import MissingSigningKeyError
 from boussole.platform.llm_gateway.budget import BudgetExceededError
 from boussole.platform.llm_gateway.port import GatewayError
 from boussole.projects.assistant import DecisionRefusedError, ProjectAssistant, Signer
+from boussole.projects.lifecycle import ProjectRefusedError
 from boussole.projects.overview import build_overview
 
 router = APIRouter(prefix="/projects")
@@ -83,6 +85,37 @@ def project_page(request: Request, project_id: uuid.UUID) -> HTMLResponse:
     return _project(request, project_id)
 
 
+@router.post("/{project_id}/edit")
+def edit(
+    request: Request,
+    project_id: uuid.UUID,
+    name: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+) -> Response:
+    desk = assistant_for(request).lifecycle
+    try:
+        desk.edit(project_id, name, description, signer(request))
+    except KeyError:
+        raise HTTPException(404, "Projet inconnu") from None
+    except (ValueError, ProjectRefusedError, MissingSigningKeyError) as exc:
+        return _project(request, project_id, error=_error(exc))
+    return RedirectResponse(f"/projects/{project_id}", status_code=303)
+
+
+@router.post("/{project_id}/remove")
+def remove(
+    request: Request, project_id: uuid.UUID, confirm_name: Annotated[str, Form()] = ""
+) -> Response:
+    desk = assistant_for(request).lifecycle
+    try:
+        desk.remove(project_id, confirm_name, signer(request))
+    except KeyError:
+        raise HTTPException(404, "Projet inconnu") from None
+    except (ValueError, ProjectRefusedError, MissingSigningKeyError) as exc:
+        return _project(request, project_id, error=_error(exc))
+    return RedirectResponse("/projects", status_code=303)
+
+
 @router.post("/{project_id}/approach", response_class=HTMLResponse, dependencies=HAS_ROLE)
 def propose(request: Request, project_id: uuid.UUID) -> HTMLResponse:
     try:
@@ -105,12 +138,12 @@ def decide(
 ) -> HTMLResponse:
     assistant = assistant_for(request)
     services: Services = request.app.state.services
-    signer = Signer(services.operator_for(request), services.role_for(request))
+    person = Signer(services.operator_for(request), services.role_for(request))
     try:
         if verdict == "reject":
-            assistant.reject(project_id, decision_id, reason, signer)
+            assistant.reject(project_id, decision_id, reason, person)
         else:
-            assistant.decide(project_id, decision_id, approach, reason, signer)
+            assistant.decide(project_id, decision_id, approach, reason, person)
     except KeyError:
         raise HTTPException(404, "Décision inconnue") from None
     except (ValueError, DecisionRefusedError, MissingSigningKeyError) as exc:
@@ -153,5 +186,6 @@ def _project(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLRespo
         obstacles=assistant.projects.obstacles.active(project_id),
         columns=assistant.projects.tasks.board(project_id),
         today=date.today(),
+        can_remove=signer(request).role == "pmo",
         **extra,
     )

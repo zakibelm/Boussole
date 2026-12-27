@@ -7,11 +7,23 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from boussole.core.enums import ActionClass, Approach, DecisionStatus, RiskStatus, WorkStatus
-from boussole.core.models import BudgetLine, Decision, Deliverable, Project, Risk, Task
+from boussole.core.models import (
+    AgentLogEntry,
+    Base,
+    BudgetLine,
+    Decision,
+    Deliverable,
+    Obstacle,
+    ObstacleEvent,
+    Project,
+    RemovedProject,
+    Risk,
+    Task,
+)
 from boussole.projects.obstacles import ObstacleRepository
 from boussole.projects.tasks import TaskRepository
 
@@ -143,14 +155,39 @@ class ProjectRepository:
 
     def get(self, project_id: uuid.UUID) -> ProjectView:
         with self._sessions() as session:
-            project = session.get(Project, project_id)
-            if project is None:
-                raise KeyError(project_id)
-            return _project(project)
+            return _project(_live(session, project_id))
+
+    def edit(self, project_id: uuid.UUID, name: str, description: str) -> None:
+        name = name.strip()
+        if not name:
+            raise ValueError("Le projet doit avoir un nom.")
+        with self._sessions.begin() as session:
+            project = _live(session, project_id)
+            project.name = name[:200]
+            project.description = description.strip() or None
+
+    def remove(self, project_id: uuid.UUID, by: str) -> None:
+        """Efface tout le contenu du projet. Sa ligne reste, vidée : le journal d'audit, en
+        ajout seul, y fait référence."""
+        with self._sessions.begin() as session:
+            project = _live(session, project_id)
+            obstacles = select(Obstacle.id).where(Obstacle.project_id == project_id)
+            session.execute(delete(ObstacleEvent).where(ObstacleEvent.obstacle_id.in_(obstacles)))
+            kept = {AgentLogEntry.__tablename__, RemovedProject.__tablename__}
+            for table in reversed(Base.metadata.sorted_tables):
+                if "project_id" in table.c and table.name not in kept:
+                    session.execute(delete(table).where(table.c.project_id == project_id))
+            project.name, project.description = "Projet supprimé", None
+            session.add(RemovedProject(project_id=project_id, removed_by=by))
 
     def all(self) -> list[ProjectView]:
         with self._sessions() as session:
-            rows = session.scalars(select(Project).order_by(Project.created_at.desc()))
+            removed = select(RemovedProject.project_id)
+            rows = session.scalars(
+                select(Project)
+                .where(Project.id.not_in(removed))
+                .order_by(Project.created_at.desc())
+            )
             return [_project(p) for p in rows]
 
     def decisions(self, project_id: uuid.UUID) -> list[DecisionView]:
@@ -258,6 +295,13 @@ class ProjectRepository:
 def _overdue(task: Task | Deliverable, today: date) -> bool:
     finished = task.status in (WorkStatus.DONE, WorkStatus.CANCELLED)
     return task.due_date is not None and task.due_date < today and not finished
+
+
+def _live(session: Session, project_id: uuid.UUID) -> Project:
+    project = session.get(Project, project_id)
+    if project is None or session.get(RemovedProject, project_id) is not None:
+        raise KeyError(project_id)
+    return project
 
 
 def _owned(session: Session, project_id: uuid.UUID, decision_id: uuid.UUID) -> Decision:

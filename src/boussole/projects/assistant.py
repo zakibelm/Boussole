@@ -16,6 +16,7 @@ from boussole.core.enums import Approach, DecisionStatus
 from boussole.platform.guardrails.gate import ActionGate
 from boussole.platform.guardrails.policy import ActionRequest, Approval, Verdict
 from boussole.platform.memory_rag.port import PageRange
+from boussole.projects.lifecycle import ProjectDesk
 from boussole.projects.obstacles import ObstacleDesk
 from boussole.projects.repository import APPROACH_LABELS, ProjectRepository
 from boussole.projects.tasks import TaskDesk
@@ -81,6 +82,7 @@ class ProjectAssistant:
         self.projects = projects
         self.obstacles = ObstacleDesk(projects.obstacles, gate)
         self.tasks = TaskDesk(projects.tasks, gate)
+        self.lifecycle = ProjectDesk(projects, gate)
         self._gate = gate
         self._answerer = answerer
         self._intake_pages = intake_pages

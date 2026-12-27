@@ -53,5 +53,23 @@
 <section class="card">
   <h2>Fiche du projet</h2>
   <div class="answer-md">{{ (project.description or 'Aucune description.') | md }}</div>
+  <details>
+    <summary>Corriger le nom ou la description</summary>
+    <form method="post" action="/projects/{{ project.id }}/edit">
+      <p><input type="text" name="name" required maxlength="200" value="{{ project.name }}" aria-label="Nom du projet" style="width:100%"></p>
+      <p><textarea class="short" name="description" rows="4" aria-label="Description du projet">{{ project.description }}</textarea></p>
+      <button class="primary" type="submit">Enregistrer</button>
+    </form>
+  </details>
+  {% if can_remove %}
+  <details style="margin-top:10px">
+    <summary class="error">Supprimer ce projet</summary>
+    <p>Ses actions, obstacles, risques et budget seront effacés pour de bon.</p>
+    <form method="post" action="/projects/{{ project.id }}/remove" class="row">
+      <input type="text" name="confirm_name" required placeholder="Écris le nom exact du projet" aria-label="Nom exact du projet, pour confirmer" style="flex:1; min-width:220px" autocomplete="off">
+      <button class="danger" type="submit">Supprimer pour de bon</button>
+    </form>
+  </details>
+  {% endif %}
 </section>
 {% endblock %}

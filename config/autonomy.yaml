@@ -32,6 +32,11 @@ actions:
     class: reversible_write
     level: automation
     description: Changer le statut d'une tâche
+  edit_project:
+    class: reversible_write
+    level: assistance
+    approvers: [project_manager, pmo]
+    description: Corriger le nom ou la description d'un projet
   edit_task:
     class: reversible_write
     level: assistance
