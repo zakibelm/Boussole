@@ -29,6 +29,7 @@ class Autonomy(StrEnum):
 class WorkStatus(StrEnum):
     TODO = "todo"
     IN_PROGRESS = "in_progress"
+    WAITING = "waiting"
     DONE = "done"
     CANCELLED = "cancelled"
 

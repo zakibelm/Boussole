@@ -96,7 +96,7 @@ def test_a_card_moves_and_progress_follows(
     board = assistant.projects.dashboard(project_id, date.today())
     assert (board.tasks_done, board.tasks_kept, board.progress_pct) == (1, 3, 33)
     line = build_overview(assistant.projects, date.today()).lines[0]
-    assert (line.health, line.next_action) == (Health.GOOD, "B")
+    assert (line.health, line.next_action) == (Health.RUNNING, "B")
 
 
 def test_the_nearest_date_comes_first(assistant: ProjectAssistant, project_id: uuid.UUID) -> None:
@@ -147,7 +147,9 @@ def test_kanban_pages(
     moved = client.post(f"/kanban/{task.id}", data=data, follow_redirects=False)
     assert moved.headers["location"] == f"/kanban?project={project_id}"
     assert "déjà été déplacée" in client.post(f"/kanban/{task.id}", data=data).text
-    assert "100 %" in client.get("/projects").text
+    listing = client.get("/projects").text
+    assert "100 %" in listing and "terminé" in listing and "va bien" not in listing
+    assert "Voir les actions terminées" in client.get("/kanban").text
 
 
 def test_bad_input_is_explained_and_kept(client: TestClient, project_id: uuid.UUID) -> None:

@@ -3,17 +3,29 @@
   {% for c in columns %}
   <section class="column" aria-label="{{ c.label }}">
     <h3>{{ c.label }} <span class="badge">{{ c.tasks | length }}</span></h3>
+    {% if with_project and c.status.value == 'done' and c.tasks %}<details><summary>Voir les actions terminées</summary>{% endif %}
     {% for t in c.tasks %}
     <article class="task {{ 'late' if t.is_late(today) else '' }}">
       {% if with_project %}<a class="project" href="/projects/{{ t.project_id }}">{{ t.project_name }}</a>{% endif %}
       <p>{{ t.title }}</p>
-      {% if t.due_date %}<p class="muted">{{ 'En retard, prévu le' if t.is_late(today) else 'Pour le' }} {{ t.due_date }}</p>{% endif %}
+      {% if t.due_date and not t.done_date %}<p class="muted">{{ 'En retard, prévu le' if t.is_late(today) else 'Pour le' }} {{ t.due_date }}</p>{% endif %}
+      {% if t.done_date %}<p class="muted">Fait le {{ t.done_date }}</p>{% endif %}
       <form method="post" action="/kanban/{{ t.id }}">
         <input type="hidden" name="seen" value="{{ c.status.value }}"><input type="hidden" name="back" value="{{ back }}">
-        {% for to, label in t.moves %}<button type="submit" name="to" value="{{ to.value }}" aria-label="{{ label }} : {{ t.title }}">{{ label }}</button>{% endfor %}
+        {% for to, label in t.moves %}<button type="submit" name="to" value="{{ to.value }}" aria-label="{{ label }} : {{ t.title }}"{% if to.value == 'cancelled' %} onclick="return confirm('Retirer cette action du tableau ?')"{% endif %}>{{ label }}</button>{% endfor %}
       </form>
+      {% if not with_project and c.status.value != 'done' %}
+      <details class="plan"><summary>Dates</summary>
+        <form method="post" action="/kanban/{{ t.id }}/plan">
+          <label>Début<input type="date" name="start" value="{{ t.start_date or '' }}"></label>
+          <label>Fin prévue<input type="date" name="due" value="{{ t.due_date or '' }}"></label>
+          <button type="submit">Enregistrer</button>
+        </form>
+      </details>
+      {% endif %}
     </article>
     {% else %}<p class="muted">Rien ici.</p>{% endfor %}
+    {% if with_project and c.status.value == 'done' and c.tasks %}</details>{% endif %}
   </section>
   {% endfor %}
 </div>

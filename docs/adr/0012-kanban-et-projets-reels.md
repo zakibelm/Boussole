@@ -21,9 +21,11 @@ PMBOK. Sa décision du 27 décembre 2026 : du pratique, aucune théorie à l'éc
 4. **Créer un projet n'appelle plus de modèle** : c'est immédiat et gratuit.
 5. **L'approche et les questions au PMO quittent les écrans.** Leurs adresses et leurs
    garde-fous restent en place et testés; les supprimer serait une décision à part.
-6. **« Données manquantes » veut dire : aucune action saisie.** Un budget ou un livrable
+6. **Un projet sans problème est « en cours », puis « terminé »** quand toutes ses actions le
+   sont. « Va bien » disait plus que ce que les données prouvent.
+7. **« Données manquantes » veut dire : aucune action saisie.** Un budget ou un livrable
    absent ne change plus l'état du projet.
-7. **Chargement par fichier** (`boussole.projects.load`) : essai par défaut, n'ajoute que ce
+8. **Chargement par fichier** (`boussole.projects.load`) : essai par défaut, n'ajoute que ce
    qui manque, ne modifie jamais une donnée saisie. Le fichier reste hors du dépôt public.
 
 ## Conséquences

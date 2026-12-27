@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% import "_charts.html" as charts %}
 {% from "_board.html" import board as kanban %}
 {% block title %}{{ project.name }} · Z12 PM{% endblock %}
 {% block content %}
 <p class="muted"><a href="/projects">← Projets</a></p>
 <h1>{{ project.name }}</h1>
-<p class="lead">Avancement : {{ board.progress_pct ~ " %" if board.progress_pct is not none else "aucune action saisie" }}</p>
+<p class="lead">Avancement : {{ board.progress_pct ~ " %" if board.progress_pct is not none else "aucune action saisie" }} · <a href="/projects/{{ project.id }}/report">Voir le rapport</a></p>
 {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
@@ -23,6 +24,7 @@
     </div>
     {% endif %}
   </div>
+  {% if board.tasks_kept %}<div style="margin-top:16px">{{ charts.segments(board, legend=true) }}</div>{% endif %}
   {% if board.top_risks %}
   <h3>Risques critiques (probabilité × impact ≥ 15)</h3>
   <ul>{% for r in board.top_risks %}<li>{{ r.title }} <span class="badge">{{ r.score }}</span></li>{% endfor %}</ul>
@@ -40,6 +42,39 @@
   </form>
 </section>
 
+<section class="card" id="gantt">
+  <h2>Gantt</h2>
+  {{ charts.gantt(gantt, 'action(s)') }}
+</section>
+
+<section class="card">
+  <h2>Actions terminées par semaine</h2>
+  {{ charts.rhythm(weeks) }}
+</section>
+
+<section class="card" id="couts">
+  <h2>Coûts</h2>
+  {% if costs %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Coût</th><th>Prévu</th><th>Réel</th><th></th></tr></thead>
+    <tbody>{% for c in costs %}
+      <tr><td>{{ c.label }}{% if c.over %} <span class="badge badge-alert">dépassé</span>{% endif %}</td>
+        <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="planned" value="{{ c.planned_cad }}" aria-label="Prévu : {{ c.label }}" size="9"></td>
+        <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="actual" value="{{ c.actual_cad }}" aria-label="Réel : {{ c.label }}" size="9"></td>
+        <td class="date"><form id="cost-{{ c.id }}" method="post" action="/costs/{{ c.id }}"><button type="submit" name="step" value="update">Enregistrer</button>
+          <button class="danger" type="submit" name="step" value="remove" onclick="return confirm('Supprimer ce coût ?')">Supprimer</button></form></td></tr>
+    {% endfor %}
+      <tr><td><strong>Total</strong></td><td><strong>{{ board.budget_planned_cad | cad }}</strong></td><td><strong>{{ board.budget_actual_cad | cad }}</strong></td><td></td></tr>
+    </tbody></table></div>
+  {% else %}<p class="muted">Aucun coût saisi.</p>{% endif %}
+  <form method="post" action="/projects/{{ project.id }}/costs" class="row" style="margin-top:12px">
+    <input type="text" name="label" required maxlength="120" placeholder="Nouveau coût" aria-label="Nouveau coût" style="flex:1; min-width:180px">
+    <input type="text" inputmode="decimal" name="planned" placeholder="Prévu ($)" aria-label="Prévu en dollars" size="10">
+    <input type="text" inputmode="decimal" name="actual" placeholder="Réel ($)" aria-label="Réel en dollars" size="10">
+    <button class="primary" type="submit">Ajouter</button>
+  </form>
+</section>
+
 <section class="card">
   <h2>Obstacles en cours</h2>
   {% if obstacles %}
@@ -53,5 +88,23 @@
 <section class="card">
   <h2>Fiche du projet</h2>
   <div class="answer-md">{{ (project.description or 'Aucune description.') | md }}</div>
+  <details>
+    <summary>Corriger le nom ou la description</summary>
+    <form method="post" action="/projects/{{ project.id }}/edit">
+      <p><input type="text" name="name" required maxlength="200" value="{{ project.name }}" aria-label="Nom du projet" style="width:100%"></p>
+      <p><textarea class="short" name="description" rows="4" aria-label="Description du projet">{{ project.description }}</textarea></p>
+      <button class="primary" type="submit">Enregistrer</button>
+    </form>
+  </details>
+  {% if can_remove %}
+  <details style="margin-top:10px">
+    <summary class="error">Supprimer ce projet</summary>
+    <p>Ses actions, obstacles, risques et budget seront effacés pour de bon.</p>
+    <form method="post" action="/projects/{{ project.id }}/remove" class="row">
+      <input type="text" name="confirm_name" required placeholder="Écris le nom exact du projet" aria-label="Nom exact du projet, pour confirmer" style="flex:1; min-width:220px" autocomplete="off">
+      <button class="danger" type="submit">Supprimer pour de bon</button>
+    </form>
+  </details>
+  {% endif %}
 </section>
 {% endblock %}

@@ -113,7 +113,9 @@ class Task(_ProjectScoped, Base):
     )
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[WorkStatus] = mapped_column(_enum(WorkStatus), default=WorkStatus.TODO)
+    start_date: Mapped[date | None] = mapped_column(Date)
     due_date: Mapped[date | None] = mapped_column(Date)
+    done_date: Mapped[date | None] = mapped_column(Date)
 
 
 class Stakeholder(_ProjectScoped, Base):
@@ -255,6 +257,18 @@ class AgentLogEntry(Base):
     prev_hash: Mapped[str | None] = mapped_column(String(64))
     entry_hash: Mapped[str] = mapped_column(String(64), unique=True)
     signature: Mapped[str | None] = mapped_column(String(256))
+
+
+class RemovedProject(Base):
+    """Projet supprimé : son contenu est effacé, son identifiant reste pour le journal."""
+
+    __tablename__ = "removed_projects"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), primary_key=True
+    )
+    removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    removed_by: Mapped[str] = mapped_column(String(120))
 
 
 class KnowledgeDocument(_Entity, Base):

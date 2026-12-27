@@ -62,6 +62,25 @@ def move(
     return _return(project_id, back)
 
 
+@router.post("/{task_id}/plan")
+def plan(
+    request: Request,
+    task_id: uuid.UUID,
+    start: Annotated[str, Form()] = "",
+    due: Annotated[str, Form()] = "",
+) -> Response:
+    desk = assistant_for(request).tasks
+    try:
+        project_id = desk.tasks.get(task_id).project_id
+    except KeyError:
+        raise HTTPException(404, "Action inconnue") from None
+    try:
+        desk.plan(task_id, parse_date(start), parse_date(due), signer(request))
+    except _REFUSALS as exc:
+        return _page(request, str(project_id), error=str(exc))
+    return _return(project_id, "project")
+
+
 def _return(project_id: uuid.UUID, back: str) -> RedirectResponse:
     """Revenir au tableau d'où vient le clic; jamais une adresse fournie par le formulaire."""
     pages = {"all": "/kanban", "project": f"/projects/{project_id}#kanban"}

@@ -19,7 +19,8 @@ class Health(StrEnum):
     LATE = "en retard"
     WATCH = "à surveiller"
     MISSING = "données manquantes"
-    GOOD = "va bien"
+    RUNNING = "en cours"
+    FINISHED = "terminé"
 
 
 _ORDER = list(Health)
@@ -66,6 +67,10 @@ class Overview:
         return round(actual / planned * 100) if planned else None
 
     @property
+    def actual_cad(self) -> Decimal:
+        return sum((line.board.budget_actual_cad for line in self.lines), Decimal(0))
+
+    @property
     def without_budget(self) -> int:
         return sum(not line.board.budget_planned_cad for line in self.lines)
 
@@ -74,7 +79,7 @@ def build_overview(projects: ProjectRepository, today: date) -> Overview:
     obstacles = projects.obstacles.active()
     stopped = {o.project_id: o for o in reversed(obstacles) if o.stops_work}
     waiting: dict[uuid.UUID, list[str]] = {}
-    for column in projects.tasks.board()[:2]:  # à faire, puis en cours
+    for column in projects.tasks.board()[:-1]:  # à faire, en cours, puis en attente
         for task in column.tasks:
             waiting.setdefault(task.project_id, []).append(task.title)
     lines = []
@@ -103,7 +108,9 @@ def _health(board: Dashboard, stopped: ObstacleView | None) -> tuple[Health, str
         return Health.WATCH, watch
     if not board.tasks_kept:
         return Health.MISSING, "Aucune action saisie"
-    return Health.GOOD, "Aucun retard, obstacle ou risque critique"
+    if board.progress_pct == 100:
+        return Health.FINISHED, "Toutes les actions sont terminées"
+    return Health.RUNNING, "Aucun retard ni obstacle signalé"
 
 
 def _watch(board: Dashboard) -> str:

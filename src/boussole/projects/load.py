@@ -11,7 +11,9 @@ import argparse
 import sys
 import uuid
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,7 +31,13 @@ class _Strict(BaseModel):
 class TaskIn(_Strict):
     title: str = Field(min_length=1, max_length=300)
     status: WorkStatus = WorkStatus.TODO
+    start: date | None = None
     due: date | None = None
+    done: date | None = None
+
+    @property
+    def dated(self) -> bool:
+        return any((self.start, self.due, self.done))
 
 
 class ObstacleIn(_Strict):
@@ -40,11 +48,18 @@ class ObstacleIn(_Strict):
     note: str = ""
 
 
+class CostIn(_Strict):
+    label: str = Field(min_length=1, max_length=120)
+    planned: Decimal = Field(default=Decimal(0), ge=0, decimal_places=2)
+    actual: Decimal = Field(default=Decimal(0), ge=0, decimal_places=2)
+
+
 class ProjectIn(_Strict):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
     tasks: list[TaskIn] = []
     obstacles: list[ObstacleIn] = []
+    costs: list[CostIn] = []
 
 
 class ProjectsFile(_Strict):
@@ -59,35 +74,66 @@ def load_projects(
     known = {p.name: p.id for p in assistant.projects.all()}
     for item in data.projects:
         project_id = known.get(item.name)
-        tasks, obstacles = _missing(assistant, item, project_id)
-        added.update(projets=int(project_id is None), actions=len(tasks), obstacles=len(obstacles))
+        todo = _missing(assistant, item, project_id)
+        added.update(
+            projets=int(project_id is None),
+            actions=len(todo.tasks),
+            dates=len(todo.dates),
+            obstacles=len(todo.obstacles),
+            coûts=len(todo.costs),
+        )
         if not write:
             continue
         if project_id is None:
             project_id = assistant.projects.create(item.name, item.description)
             known[item.name] = project_id
-        for t in tasks:
-            assistant.tasks.add(project_id, t.title, by, t.due, t.status)
-        for o in obstacles:
-            new = NewObstacle(
-                project_id, o.title, o.holder, o.blocked_person, o.stops_work, note=o.note
-            )
-            assistant.obstacles.report(new, by)
+        _write(assistant, project_id, todo, by)
     return added
 
 
-def _missing(
-    assistant: ProjectAssistant, item: ProjectIn, project_id: uuid.UUID | None
-) -> tuple[list[TaskIn], list[ObstacleIn]]:
-    """Reconnus par leur titre exact : un titre déjà là n'est jamais ajouté ni modifié."""
+@dataclass(frozen=True)
+class _Todo:
+    tasks: list[TaskIn]
+    dates: list[tuple[uuid.UUID, TaskIn]]  # actions déjà là, sans aucune date
+    obstacles: list[ObstacleIn]
+    costs: list[CostIn]
+
+
+def _missing(assistant: ProjectAssistant, item: ProjectIn, project_id: uuid.UUID | None) -> _Todo:
+    """Reconnus par leur titre exact : une donnée déjà saisie n'est jamais modifiée."""
     if project_id is None:
-        return item.tasks, item.obstacles
-    tasks = {t.title for t in assistant.projects.tasks.list(project_id)}
-    obstacles = {o.title for o in assistant.projects.obstacles.all(project_id)}
-    return (
-        [t for t in item.tasks if t.title not in tasks],
+        return _Todo(item.tasks, [], item.obstacles, item.costs)
+    projects = assistant.projects
+    present = {t.title: t for t in projects.tasks.list(project_id)}
+    obstacles = {o.title for o in projects.obstacles.all(project_id)}
+    costs = {c.label for c in projects.costs.lines(project_id)}
+    return _Todo(
+        [t for t in item.tasks if t.title not in present],
+        [
+            (found.id, t)
+            for t in item.tasks
+            if t.dated and (found := present.get(t.title)) and not found.dated
+        ],
         [o for o in item.obstacles if o.title not in obstacles],
+        [c for c in item.costs if c.label not in costs],
     )
+
+
+def _write(assistant: ProjectAssistant, project_id: uuid.UUID, todo: _Todo, by: Approval) -> None:
+    dates = list(todo.dates)
+    for t in todo.tasks:
+        task_id = assistant.tasks.add(project_id, t.title, by, t.due, t.status)
+        if t.start or t.done:
+            dates.append((task_id, t))
+    for task_id, t in dates:
+        assistant.tasks.plan(task_id, t.start, t.due, by, t.done)
+    for o in todo.obstacles:
+        new = NewObstacle(
+            project_id, o.title, o.holder, o.blocked_person, o.stops_work, note=o.note
+        )
+        assistant.obstacles.report(new, by)
+    for c in todo.costs:
+        assistant.costs.add(project_id, c.label, c.planned, c.actual, by)
 
 
 def main(argv: list[str] | None = None) -> int:
