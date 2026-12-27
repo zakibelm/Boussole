@@ -26,7 +26,7 @@
     body { margin: 0; background: var(--bg); color: var(--text);
            font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
     header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 24px;
-             display: flex; align-items: center; gap: 12px; }
+             display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     header .logo { display: flex; align-items: center; }
     header .logo img { width: 56px; height: 56px; }
     header nav { margin-left: auto; color: var(--muted); font-size: 14px; }
@@ -97,13 +97,22 @@
     .badge-ok { border-color: var(--ok); color: var(--ok); }
     a.badge { text-decoration: none; }
     textarea.short { min-height: 70px; font-family: inherit; font-size: 15px; }
+    .kanban { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 20px; align-items: start; }
+    .column { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+    .column h3 { margin: 0 0 10px; }
+    .task { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+    .task.late { border-color: var(--err); }
+    .task p { margin: 0 0 6px; }
+    .task .project { font-size: 12px; }
+    .task form { display: flex; flex-wrap: wrap; gap: 6px; }
+    .task button { font-size: 13px; padding: 5px 10px; }
     ol.steps { list-style: none; margin: 0; padding: 0; }
     ol.steps li { border-left: 3px solid var(--line); padding: 0 0 14px 14px; }
     ol.steps p { margin: 4px 0 0; white-space: pre-wrap; }
   </style>
 </head>
 <body>
-  <header><span class="logo"><img src="/static/z12-pm-logo-112.png" alt="Z12 PM" width="56" height="56"></span><nav><a href="/projects">Projets</a><a href="/obstacles">Obstacles</a><a href="/settings">Paramètres</a>Opérateur : {{ operator }}</nav></header>
+  <header><span class="logo"><img src="/static/z12-pm-logo-112.png" alt="Z12 PM" width="56" height="56"></span><nav><a href="/projects">Projets</a><a href="/kanban">Kanban</a><a href="/obstacles">Obstacles</a><a href="/settings">Paramètres</a>Opérateur : {{ operator }}</nav></header>
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>

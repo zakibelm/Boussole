@@ -31,6 +31,7 @@ class ProjectLine:
     board: Dashboard
     health: Health
     reason: str
+    next_action: str | None
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ class Overview:
     lines: tuple[ProjectLine, ...]
     urgent: tuple[UrgentItem, ...]
     obstacles_open: int
-    decisions_pending: int
+    actions_open: int
 
     @property
     def in_trouble(self) -> int:
@@ -72,27 +73,20 @@ class Overview:
 def build_overview(projects: ProjectRepository, today: date) -> Overview:
     obstacles = projects.obstacles.active()
     stopped = {o.project_id: o for o in reversed(obstacles) if o.stops_work}
-    lines, pending = [], []
+    waiting: dict[uuid.UUID, list[str]] = {}
+    for column in projects.tasks.board()[:2]:  # à faire, puis en cours
+        for task in column.tasks:
+            waiting.setdefault(task.project_id, []).append(task.title)
+    lines = []
     for project in projects.all():
         board = projects.dashboard(project.id, today)
         health, reason = _health(board, stopped.get(project.id))
-        lines.append(ProjectLine(project, board, health, reason))
-        decision = projects.pending_decision(project.id)
-        if decision is not None:
-            pending.append(
-                UrgentItem(
-                    project.name,
-                    decision.title,
-                    "Valider ou refuser la proposition",
-                    None,
-                    None,
-                    None,
-                    f"/projects/{project.id}",
-                )
-            )
+        action = next(iter(waiting.get(project.id, [])), None)
+        lines.append(ProjectLine(project, board, health, reason, action))
     lines.sort(key=lambda line: _ORDER.index(line.health))
-    urgent = [_urgent(o) for o in obstacles if o.urgent] + pending
-    return Overview(tuple(lines), tuple(urgent), len(obstacles), len(pending))
+    urgent = tuple(_urgent(o) for o in obstacles if o.urgent)
+    actions_open = sum(len(titles) for titles in waiting.values())
+    return Overview(tuple(lines), urgent, len(obstacles), actions_open)
 
 
 def _health(board: Dashboard, stopped: ObstacleView | None) -> tuple[Health, str]:
@@ -102,14 +96,13 @@ def _health(board: Dashboard, stopped: ObstacleView | None) -> tuple[Health, str
     late = board.tasks_overdue + board.deliverables_overdue
     if late:
         return Health.LATE, (
-            f"{board.tasks_overdue} tâche(s) et {board.deliverables_overdue} livrable(s) en retard"
+            f"{board.tasks_overdue} action(s) et {board.deliverables_overdue} livrable(s) en retard"
         )
     watch = _watch(board)
     if watch:
         return Health.WATCH, watch
-    missing = _missing(board)
-    if missing:
-        return Health.MISSING, f"À saisir : {', '.join(missing)}"
+    if not board.tasks_kept:
+        return Health.MISSING, "Aucune action saisie"
     return Health.GOOD, "Aucun retard, obstacle ou risque critique"
 
 
@@ -121,15 +114,6 @@ def _watch(board: Dashboard) -> str:
     if (board.budget_consumed_pct or 0) > 100:
         return f"Budget dépassé ({board.budget_consumed_pct} %)"
     return ""
-
-
-def _missing(board: Dashboard) -> list[str]:
-    checks = {
-        "livrables": board.deliverables_total,
-        "tâches": board.tasks_total,
-        "budget": board.budget_planned_cad,
-    }
-    return [name for name, value in checks.items() if not value]
 
 
 def _urgent(o: ObstacleView) -> UrgentItem:

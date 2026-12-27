@@ -42,7 +42,9 @@ Critère de sortie : validations humaines mesurées et valeur perçue positive.
 - [x] ★ Chat limité au projet courant (fiche du projet transmise comme donnée, réponses citées)
 - ★ Configuration sans code : critères et pondérations du sélecteur, niveaux d'autonomie, modèles de projet
 - ★ API publique
-- ◆ Vues de travail : tableau et Kanban
+- [x] ◆ Vues de travail : tableau et Kanban, par projet et pour tous les projets (ADR 0012)
+- [x] Chargement de vrais projets par fichier, hors du dépôt (ADR 0012)
+- [x] Théorie (approche, PMBOK) retirée des écrans, à la demande du PMO (ADR 0012)
 - ◆ Formulaire de demande de projet, relié au sélecteur
 - ◆ Notifications (courriel, Teams ou Slack) pour les validations en attente
 - ◆ Validation sur mobile

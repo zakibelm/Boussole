@@ -1,4 +1,8 @@
-"""Pages Projets : création en une conversation, décision humaine, tableau de bord, chat."""
+"""Pages Projets : liste, création, avancement et Kanban de chaque projet.
+
+Le choix d'une approche et les questions au PMO ne sont plus affichés (ADR 0012); leurs
+adresses restent, avec les mêmes garde-fous.
+"""
 
 import uuid
 from datetime import date
@@ -16,7 +20,6 @@ from boussole.platform.llm_gateway.budget import BudgetExceededError
 from boussole.platform.llm_gateway.port import GatewayError
 from boussole.projects.assistant import DecisionRefusedError, ProjectAssistant, Signer
 from boussole.projects.overview import build_overview
-from boussole.projects.repository import APPROACH_LABELS
 
 router = APIRouter(prefix="/projects")
 _AI_ERRORS = (
@@ -26,7 +29,6 @@ _AI_ERRORS = (
     AnswerRefusedError,
     DecisionRefusedError,
 )
-CHAT_EXCLUDED = {"skill_refiner"}
 
 
 def assistant_for(request: Request) -> ProjectAssistant:
@@ -50,8 +52,7 @@ def _error(exc: Exception) -> str:
 
 
 def _require_role(request: Request) -> None:
-    """Créer un projet ou interroger un agent appelle un modèle payant : un compte sans
-    rôle déclaré lit seulement."""
+    """Un compte sans rôle déclaré lit seulement."""
     services: Services = request.app.state.services
     if services.role_for(request) == OBSERVER:
         raise HTTPException(403, "Lecture seule : ce compte n'a pas de rôle dans Z12 PM.")
@@ -74,10 +75,6 @@ def create_project(
         project_id = assistant.projects.create(name, description)
     except ValueError as exc:
         return _projects(request, error=str(exc))
-    try:
-        assistant.propose_approach(project_id)
-    except (*_AI_ERRORS, MissingSigningKeyError) as exc:
-        return _project(request, project_id, error=f"Proposition impossible : {_error(exc)}")
     return RedirectResponse(f"/projects/{project_id}", status_code=303)
 
 
@@ -144,7 +141,6 @@ def _projects(request: Request, **extra: Any) -> HTMLResponse:
 
 def _project(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLResponse:
     assistant = assistant_for(request)
-    services: Services = request.app.state.services
     try:
         project = assistant.projects.get(project_id)
     except KeyError:
@@ -153,12 +149,9 @@ def _project(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLRespo
         request,
         "project.html",
         project=project,
-        pending=assistant.projects.pending_decision(project_id),
-        history=assistant.projects.decisions(project_id),
         board=assistant.projects.dashboard(project_id, date.today()),
         obstacles=assistant.projects.obstacles.active(project_id),
-        approaches=[a for a in Approach if a is not Approach.UNDECIDED],
-        labels=APPROACH_LABELS,
-        agents=[a for a in services.catalog.all_agents() if a.id not in CHAT_EXCLUDED],
+        columns=assistant.projects.tasks.board(project_id),
+        today=date.today(),
         **extra,
     )
