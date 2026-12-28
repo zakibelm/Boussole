@@ -143,6 +143,42 @@ docker start boussole
 Ne jamais supprimer l'ancien conteneur `boussole` ni le volume `boussole_boussole-data` :
 ce sera fait à la main après une semaine sans incident.
 
+## Comptes : passer du mot de passe nginx à la connexion par compte
+
+Décision : ADR 0017. Rien ne change tant que `BOUSSOLE_ACCOUNTS` vaut 0. L'ordre compte : à
+aucun moment le site ne doit rester sans connexion.
+
+1. Déployer la version qui connaît les comptes, réglage à 0. Noter son commit.
+2. Créer le premier admin, au clavier, avec le **même identifiant que le compte nginx**
+   (`zaki`), pour garder la même signature dans le journal :
+   ```bash
+   docker exec -it boussole-prod-app-1 python -m boussole.team.cli create-admin
+   ```
+3. Mettre `BOUSSOLE_ACCOUNTS=1` dans `/srv/boussole/boussole.env`, puis relancer avec
+   `infra/deploy/rollback.sh <commit en service>`. Les deux mots de passe sont alors demandés :
+   nginx, puis Z12 PM. Se connecter, remplir sa fiche, ouvrir Projets et Équipe.
+4. Seulement si l'étape 3 réussit : dans **les deux** fichiers nginx (`pm.z12.agency` et
+   `boussole.optigenius.pro`), copie de sauvegarde, puis
+   - retirer `auth_basic` et `auth_basic_user_file`;
+   - remplacer `proxy_set_header X-Remote-User $remote_user;` par
+     `proxy_set_header X-Remote-User "sans-connexion";`. Avec cette valeur, l'application se
+     ferme (503) si les comptes sont éteints par erreur.
+   ```bash
+   nginx -t && systemctl reload nginx
+   ```
+5. Contrôles, sans être connecté :
+   ```bash
+   curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" https://pm.z12.agency/projects                         # 303 /connexion
+   curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -H "X-Remote-User: zaki" https://pm.z12.agency/projects # 303 /connexion
+   ```
+
+**Revenir en arrière, dans cet ordre** : remettre les fichiers nginx sauvegardés et recharger
+nginx; puis `BOUSSOLE_ACCOUNTS=0` et relancer. `deploy.sh` et `rollback.sh` refusent de démarrer
+une version sans comptes tant que le réglage vaut 1.
+
+Admin bloqué : relancer `create-admin` avec un autre identifiant, puis lui redonner un mot de
+passe temporaire dans la page Équipe.
+
 ## Adresses publiques
 
 Deux adresses, deux fichiers nginx versionnés : `infra/deploy/nginx/boussole.conf` et

@@ -30,6 +30,7 @@ from boussole.core.enums import (
     Approach,
     DecisionStatus,
     KnowledgeSource,
+    MemberRole,
     ObstacleStatus,
     ObstacleStep,
     ResourceKind,
@@ -102,6 +103,35 @@ class Resource(_ProjectScoped, Base):
     capacity_hours: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
 
 
+class Member(_Entity, Base):
+    """Personne de l'équipe et son compte (ADR 0017). Coordonnées : pour la joindre."""
+
+    __tablename__ = "members"
+
+    login: Mapped[str] = mapped_column(String(40), unique=True)
+    first_name: Mapped[str] = mapped_column(String(80), default="")
+    last_name: Mapped[str] = mapped_column(String(80), default="")
+    email: Mapped[str] = mapped_column(String(254), default="")
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    role: Mapped[MemberRole] = mapped_column(_enum(MemberRole))
+    active: Mapped[bool] = mapped_column(default=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    must_change: Mapped[bool] = mapped_column(default=True)
+    temporary_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LoginSession(_Entity, Base):
+    """Connexion ouverte : l'empreinte du jeton, jamais le jeton."""
+
+    __tablename__ = "login_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    member_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("members.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Task(_ProjectScoped, Base):
     __tablename__ = "tasks"
 
@@ -110,6 +140,9 @@ class Task(_ProjectScoped, Base):
     )
     assignee_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("resources.id", ondelete="SET NULL")
+    )
+    member_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("members.id", ondelete="SET NULL")
     )
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[WorkStatus] = mapped_column(_enum(WorkStatus), default=WorkStatus.TODO)

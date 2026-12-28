@@ -46,6 +46,7 @@ def render(request: Request, name: str, **context: Any) -> HTMLResponse:
     templates: Jinja2Templates = request.app.state.templates
     services: Services = request.app.state.services
     context.setdefault("operator", services.operator_for(request))
+    context.setdefault("accounts_on", services.accounts is not None)
     return templates.TemplateResponse(request, name, context)
 
 
@@ -205,6 +206,7 @@ def project_view(request: Request, project_id: uuid.UUID, **extra: Any) -> HTMLR
         board=line.board,
         obstacles=assistant.projects.obstacles.active(project_id),
         columns=assistant.projects.tasks.board(project_id),
+        members=[m for m in assistant.team.members.list() if m.active],
         today=today,
         gantt=task_gantt(tasks, today),
         weeks=rhythm(tasks, today),

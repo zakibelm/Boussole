@@ -11,10 +11,12 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
 from boussole.api import (
+    account_routes,
     obstacle_routes,
     project_routes,
     settings_routes,
     task_routes,
+    team_routes,
     tracking_routes,
 )
 from boussole.api.csrf import KnownHostMiddleware, SameOriginMiddleware
@@ -29,8 +31,9 @@ STATIC = Path(__file__).resolve().parents[1] / "ui" / "static"
 
 def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()) -> FastAPI:
     app = FastAPI(title="Z12 PM", docs_url=None, redoc_url=None)
+    app.middleware("http")(account_routes.require_account)
     app.add_middleware(SameOriginMiddleware, allowed_origins=allowed_origins)
-    if services.trust_proxy_user and allowed_origins:
+    if (services.trust_proxy_user or services.accounts) and allowed_origins:
         app.add_middleware(KnownHostMiddleware, origins=allowed_origins)
     app.state.services = services
     app.state.templates = Jinja2Templates(directory=TEMPLATES)
@@ -43,6 +46,8 @@ def create_app(services: Services, allowed_origins: frozenset[str] = frozenset()
     app.include_router(obstacle_routes.router)
     app.include_router(task_routes.router)
     app.include_router(tracking_routes.router)
+    app.include_router(team_routes.router)
+    app.include_router(account_routes.router)
 
     @app.get("/", include_in_schema=False)
     def home() -> RedirectResponse:
@@ -85,6 +90,7 @@ def _error_page(request: Request, status: int, message: str) -> HTMLResponse:
         "title": titles.get(status, "Erreur"),
         "message": message,
         "operator": services.operator_for(request),
+        "accounts_on": services.accounts is not None,
     }
     return templates.TemplateResponse(request, "error.html", context, status_code=status)
 

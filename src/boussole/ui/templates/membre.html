@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ member.name }} · Z12 PM{% endblock %}
+{% macro lines(tasks, late) %}<ul class="bilan y">{% for t in tasks %}<li><i class="s-{{ t.status.value }}"></i><a href="/projects/{{ t.project_id }}#kanban" translate="no">{{ t.title }}</a><small><span translate="no">{{ t.project_name }}</span>{% if t.is_late(today) %}, <span class="error">en retard</span>{% elif t.done_date or t.due_date %}, <span class="date">{{ t.done_date or t.due_date }}</span>{% endif %}</small></li>
+    {% else %}<li class="muted">{{ 'Rien à faire' if late else "Rien de fait pour l'instant." }}</li>{% endfor %}</ul>{% endmacro %}
+{% block top %}<a class="b" href="/equipe">← Équipe</a><div translate="no"><h1>{{ member.name }}</h1></div><span class="badge">{{ member.role_label }}</span>{% endblock %}
+{% block content %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if password %}
+<section class="card secret" role="status">
+  <h2>Mot de passe temporaire de <span translate="no">{{ member.login }}</span></h2>
+  <p class="big" translate="no"><code>{{ password }}</code></p>
+  <p>Donne-le à la personne toi-même. Il ne s'affichera plus et expire dans {{ days }} jours.</p>
+  {% if not accounts_on %}<p class="muted">La connexion par compte n'est pas encore active sur ce serveur.</p>{% endif %}
+</section>
+{% endif %}
+<div class="equipier">
+  <section class="sec y">
+    <h2>Coordonnées</h2>
+    {% if admin %}
+    <form method="post" action="/equipe/{{ member.id }}" class="pile">
+      <div class="fields">
+        <label><span>Prénom</span><input type="text" name="first_name" maxlength="80" autocomplete="off" value="{{ member.profile.first_name }}"></label>
+        <label><span>Nom</span><input type="text" name="last_name" maxlength="80" autocomplete="off" value="{{ member.profile.last_name }}"></label>
+        <label class="long"><span>Courriel</span><input type="email" name="email" maxlength="254" autocomplete="off" value="{{ member.profile.email }}"></label>
+        <label><span>Téléphone</span><input type="tel" name="phone" maxlength="40" autocomplete="off" value="{{ member.profile.phone }}"></label>
+      </div>
+      <button class="primary" type="submit">Enregistrer</button>
+    </form>
+    {% if member.login != me %}
+    <h2>Accès</h2>
+    <form method="post" action="/equipe/{{ member.id }}/acces" class="row">
+      <select name="role" aria-label="Rôle">{% for value, label in roles.items() %}<option value="{{ value.value }}"{% if value == member.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label><input type="checkbox" name="active" value="1"{% if member.active %} checked{% endif %}> <span>Compte ouvert</span></label>
+      <button type="submit">Enregistrer</button>
+    </form>
+    <form method="post" action="/equipe/{{ member.id }}/mot-de-passe"><button type="submit" onclick="return ask('Remplacer le mot de passe de cette personne ?')">Nouveau mot de passe temporaire</button></form>
+    <details>
+      <summary class="error">Retirer de l'équipe</summary>
+      <p class="muted">Sa fiche sera effacée pour de bon. Ses actions restent, sans responsable.</p>
+      <form method="post" action="/equipe/{{ member.id }}/retirer" class="row">
+        <input type="text" name="confirm_login" required placeholder="Écris son identifiant : {{ member.login }}" aria-label="Identifiant exact, pour confirmer" class="gd" autocomplete="off" autocapitalize="none">
+        <button class="danger" type="submit">Effacer pour de bon</button>
+      </form>
+    </details>
+    {% endif %}
+    {% elif reachable %}
+    <dl><dt>Courriel</dt><dd>{% if member.profile.email %}<a href="mailto:{{ member.profile.email }}" translate="no">{{ member.profile.email }}</a>{% else %}<span>Courriel à remplir</span>{% endif %}</dd>
+      <dt>Téléphone</dt><dd>{% if member.profile.phone %}<a href="tel:{{ member.profile.phone | replace(' ', '') }}" translate="no">{{ member.profile.phone }}</a>{% else %}<span>Téléphone à remplir</span>{% endif %}</dd></dl>
+    {% else %}<p class="muted">Coordonnées réservées à l'équipe.</p>{% endif %}
+    {% if member.login == me %}<p><a class="b" href="/ma-fiche">Modifier ma fiche</a></p>{% endif %}
+  </section>
+  <section class="tu verre"><header><h2><span>Pas encore fait</span> · {{ left | length }}</h2></header>{{ lines(left, true) }}</section>
+  <section class="tu verre"><header><h2><span>Fait</span> · {{ done | length }}</h2></header>{{ lines(done, false) }}</section>
+</div>
+{% endblock %}

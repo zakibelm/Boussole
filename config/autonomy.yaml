@@ -42,6 +42,16 @@ actions:
     level: assistance
     approvers: [team_member, project_manager, pmo]
     description: Ajouter une action ou la déplacer dans le Kanban
+  manage_team:
+    class: reversible_write
+    level: assistance
+    approvers: [pmo]
+    description: Ajouter un membre, corriger sa fiche, son rôle ou son mot de passe temporaire
+  edit_own_profile:
+    class: reversible_write
+    level: assistance
+    approvers: [team_member, project_manager, pmo]
+    description: Remplir sa propre fiche ou changer son propre mot de passe
   log_time:
     class: reversible_write
     level: assistance

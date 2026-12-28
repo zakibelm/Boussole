@@ -17,8 +17,18 @@ compose() {
 # Démarre l'image boussole:<étiquette> et attend que la sonde de santé réponde.
 start_tag() {
     local tag="$1"
+    if grep -qs '^BOUSSOLE_ACCOUNTS=1' "$BOUSSOLE_HOME/boussole.env" && ! knows_accounts "$tag"; then
+        echo "Refusé : $tag ne connaît pas la connexion par compte, le site serait ouvert à tous." >&2
+        echo "D'abord remettre le mot de passe nginx (docs/runbooks/deploiement.md, « Comptes »)." >&2
+        return 1
+    fi
     BOUSSOLE_IMAGE_TAG="$tag" compose up -d
     wait_healthy
+}
+
+# Une version d'avant l'ADR 0017 ignore BOUSSOLE_ACCOUNTS et se fie à nginx.
+knows_accounts() {
+    docker run --rm --entrypoint python "boussole:$1" -c "import boussole.team.accounts" 2>/dev/null
 }
 
 wait_healthy() {

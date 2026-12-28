@@ -1,0 +1,16 @@
+{% extends "seul.html" %}
+{% block title %}Ma fiche · Z12 PM{% endblock %}
+{% block content %}
+<h1>Ma fiche</h1>
+<p class="muted">Pour que l'équipe puisse te joindre. Seule l'équipe la voit.</p>
+<form method="post" action="/ma-fiche">
+  <div class="fields">
+    <label><span>Prénom</span><input type="text" name="first_name" required maxlength="80" autocomplete="given-name" value="{{ profile.first_name }}"></label>
+    <label><span>Nom</span><input type="text" name="last_name" required maxlength="80" autocomplete="family-name" value="{{ profile.last_name }}"></label>
+    <label class="long"><span>Courriel</span><input type="email" name="email" required maxlength="254" autocomplete="email" value="{{ profile.email }}"></label>
+    <label><span>Téléphone</span><input type="tel" name="phone" required maxlength="40" autocomplete="tel" value="{{ profile.phone }}"></label>
+  </div>
+  <button class="primary" type="submit">Enregistrer</button>
+</form>
+{% if member.profile.complete and not member.must_change %}<p class="row"><a href="/equipe">← Équipe</a>{% if accounts_on %}<a href="/mot-de-passe">Changer mon mot de passe</a>{% endif %}</p>{% endif %}
+{% endblock %}

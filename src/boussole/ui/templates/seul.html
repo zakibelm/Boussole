@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Z12 PM{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="16x16 32x32 48x48">
+  <script src="/static/apparence.js"></script>
+  <link rel="stylesheet" href="/static/z12pm.css">
+</head>
+<body class="seul">
+<main>
+  <section class="verre entree">
+    <p class="marque"><img src="/static/z12-pm-logo-112.png" alt="" width="56" height="56"><span translate="no">Z12 PM</span></p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </section>
+</main>
+<script src="/static/langues.js"></script>
+</body>
+</html>

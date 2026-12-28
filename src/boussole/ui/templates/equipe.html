@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Équipe · Z12 PM{% endblock %}
+{% block top %}<h1>Équipe</h1>{% if admin %}<div class="end"><button type="button" class="b primary" data-dialog="membre">Ajouter un membre</button></div>{% endif %}{% endblock %}
+{% block content %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<section class="page y">
+  {% if free %}<p class="muted aide">{{ free }} action(s) sans responsable.</p>{% endif %}
+  {% if team %}<div class="membres">
+    {% for m, done, left in team %}
+    <article class="membre{{ '' if m.active else ' inactif' }}">
+      <header><span class="rond" translate="no" aria-hidden="true">{{ m.initials }}</span><div><h2 translate="no">{{ m.name }}</h2><p class="muted"><span>{{ m.role_label }}</span>{% if not m.active %} <span class="badge">compte fermé</span>{% elif m.must_change %} <span class="badge badge-assistance">pas encore connecté</span>{% endif %}</p></div>
+        <a class="o" href="/equipe/{{ m.id }}">Ouvrir</a></header>
+      {% if reachable %}<p class="joindre">{% if m.profile.email %}<a href="mailto:{{ m.profile.email }}" translate="no">{{ m.profile.email }}</a>{% else %}<span class="muted">Courriel à remplir</span>{% endif %}
+        {% if m.profile.phone %}<a href="tel:{{ m.profile.phone | replace(' ', '') }}" translate="no" class="date">{{ m.profile.phone }}</a>{% else %}<span class="muted">Téléphone à remplir</span>{% endif %}</p>{% endif %}
+      <p class="compte"><span><b class="n">{{ done | length }}</b> <span>fait</span></span><span><b class="n">{{ left | length }}</b> <span>pas encore fait</span></span></p>
+      {% if left %}<p class="muted" translate="no">{{ left[0].title }}, {{ left[0].project_name }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>{% else %}<p class="muted">Personne dans l'équipe pour l'instant.{% if admin %} Ajoute le premier membre.{% endif %}</p>{% endif %}
+</section>
+{% if admin %}<dialog id="membre">
+  <form method="post" action="/equipe">
+    <h2>Ajouter un membre</h2>
+    <label><span>Identifiant de connexion</span><input type="text" name="login" required minlength="2" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\-]+" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="marie.tremblay"></label>
+    <label><span>Rôle</span><select name="role">{% for value, label in roles.items() %}<option value="{{ value.value }}">{{ label }}</option>{% endfor %}</select></label>
+    <p class="muted">Un mot de passe temporaire s'affichera. La personne remplira elle-même sa fiche.</p>
+    <div class="row"><button class="primary" type="submit">Ajouter</button><button type="button" data-close>Annuler</button></div>
+  </form>
+</dialog>{% endif %}
+{% endblock %}

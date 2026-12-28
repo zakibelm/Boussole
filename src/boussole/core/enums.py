@@ -65,6 +65,14 @@ class ObstacleStep(StrEnum):
     COMMENTED = "commented"
 
 
+class MemberRole(StrEnum):
+    """Rôles d'un compte; ce que chacun peut valider est dans config/autonomy.yaml."""
+
+    TEAM_MEMBER = "team_member"
+    PROJECT_MANAGER = "project_manager"
+    PMO = "pmo"
+
+
 class ResourceKind(StrEnum):
     HUMAN = "human"
     EQUIPMENT = "equipment"

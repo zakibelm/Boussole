@@ -75,6 +75,17 @@ def plan(
     return _back(project_id)
 
 
+@router.post("/{task_id}/responsable")
+def assign(request: Request, task_id: uuid.UUID, member: Annotated[str, Form()] = "") -> Response:
+    project_id = _project_of(request, task_id)
+    try:
+        chosen = uuid.UUID(member) if member else None
+        assistant_for(request).tasks.assign(task_id, chosen, signer(request))
+    except _REFUSALS as exc:
+        return project_view(request, project_id, error=str(exc))
+    return _back(project_id)
+
+
 def _project_of(request: Request, task_id: uuid.UUID) -> uuid.UUID:
     try:
         return assistant_for(request).projects.tasks.get(task_id).project_id
