@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% import "_charts.html" as charts %}
 {% block title %}Coûts · Z12 PM{% endblock %}
+{% block top %}<h1>Coûts</h1>{% endblock %}
 {% block content %}
-<h1>Coûts</h1>
-<p class="lead">Prévu et réel par projet, en dollars canadiens.</p>
+<div class="flux y">
 <section class="card">
   <div class="tiles">
     <div class="tile"><span class="big">{{ actual | cad }}</span>réel, tous les projets</div>
@@ -12,18 +12,20 @@
   </div>
 </section>
 <section class="card">
-  <h2>Par projet</h2>
+  <h2>Par projet, en dollars canadiens</h2>
   {{ charts.cost_legend() }}
   <div class="table-wrap"><table>
-    <thead><tr><th>Projet</th><th class="wide">Prévu et réel</th><th>Prévu</th><th>Réel</th><th>Écart</th></tr></thead>
+    <thead><tr><th>Projet</th><th class="wide">Prévu et réel</th><th>Prévu</th><th>Réel</th><th>Écart</th><th>Temps</th></tr></thead>
     <tbody>{% for l in lines %}
-      <tr><td><a href="/projects/{{ l.project.id }}#couts">{{ l.project.name }}</a></td>
+      <tr><td><a href="/projects/{{ l.project.id }}#couts" translate="no">{{ l.project.name }}</a></td>
       {% if l.board.has_costs %}
         <td>{{ charts.cost_bar(l.board.budget_planned_cad, l.board.budget_actual_cad, top) }}</td>
         <td class="date">{{ l.board.budget_planned_cad | cad }}</td><td class="date">{{ l.board.budget_actual_cad | cad }}</td>
         <td class="date">{{ (l.board.budget_actual_cad - l.board.budget_planned_cad) | cad }}</td>
-      {% else %}<td colspan="4" class="muted">Aucun coût saisi</td>{% endif %}</tr>
+      {% else %}<td colspan="4" class="muted">Aucun coût saisi</td>{% endif %}
+        <td class="date">{{ l.board.hours_spent | hours if l.board.hours_spent else 'manquant' }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
 </section>
+</div>
 {% endblock %}

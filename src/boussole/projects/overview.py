@@ -109,7 +109,7 @@ def build_overview(projects: ProjectRepository, today: date) -> Overview:
         health, reason = _health(board, stopped.get(project.id))
         action = next(iter(waiting.get(project.id, [])), None)
         lines.append(ProjectLine(project, board, health, reason, action))
-    lines.sort(key=lambda line: _ORDER.index(line.health))
+    lines.sort(key=lambda x: (_ORDER.index(x.health), -(x.board.progress_pct or 0)))
     urgent = tuple(_urgent(o) for o in obstacles if o.urgent)
     actions_open = sum(len(titles) for titles in waiting.values())
     return Overview(tuple(lines), urgent, len(obstacles), actions_open)

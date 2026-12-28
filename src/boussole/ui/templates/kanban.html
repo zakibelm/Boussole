@@ -1,26 +1,19 @@
 {% extends "base.html" %}
 {% import "_charts.html" as charts %}
 {% block title %}Kanban · Z12 PM{% endblock %}
+{% block top %}<h1>Kanban</h1>{% endblock %}
 {% block content %}
-<h1>Kanban des projets</h1>
-<p class="lead">Une carte par projet. Clique dessus pour voir ce qui est fait et ce qui reste.</p>
-<div class="kanban">
+<div class="cols" style="--cols:{% for label, lines in overview.columns %}{{ '54px' if not lines else 'minmax(0,4fr)' if lines | length > 4 else 'minmax(190px,1.2fr)' }} {% endfor %}">
   {% for label, lines in overview.columns %}
-  <section class="column" aria-label="{{ label }}">
-    <h2>{{ label }} <span class="badge">{{ lines | length }}</span></h2>
-    {% for l in lines %}
-    <a class="task project-card" href="/projects/{{ l.project.id }}">
-      <strong>{{ l.project.name }}</strong>
-      {% if l.board.tasks_kept %}
-      {{ charts.segments(l.board) }}
-      <span>{{ l.board.progress_pct }} % · {{ l.board.tasks_done }} faite(s), {{ l.board.tasks_left }} restante(s)</span>
-      {% else %}<span>Aucune action saisie</span>{% endif %}
-      {% if l.health.name in ('BLOCKED', 'LATE') %}<span class="error">{{ l.health.value | capitalize }} : {{ l.reason }}</span>{% endif %}
-      <span class="muted">{{ l.board.hours_spent | hours if l.board.hours_spent else 'Temps manquant' }} · {{ l.board.budget_actual_cad | cad if l.board.has_costs else 'dépenses manquantes' }}</span>
-      {% if l.next_action %}<span class="muted">Prochaine action : {{ l.next_action }}</span>{% endif %}
-      <span class="open">Ouvrir le projet →</span>
-    </a>
-    {% else %}<p class="muted">Aucun projet ici.</p>{% endfor %}
+  <section class="col verre {{ 'y' if lines else 'vide' }}" aria-label="{{ label }}">
+    <h2><span>{{ label }}</span> · {{ lines | length }}</h2>
+    {% if lines %}<div class="cartes">{% for l in lines %}
+      <a class="carte" href="/projects/{{ l.project.id }}">
+        {{ charts.ring(l.board, 13) }}
+        <span><b translate="no">{{ l.project.name }}</b>{% if l.board.tasks_kept %}<span>{{ l.board.tasks_done }} faite(s), {{ l.board.tasks_left }} restante(s)</span>{% else %}<span>Aucune action saisie</span>{% endif %}</span>
+        {% if l.health.name in ('BLOCKED', 'LATE') %}<span class="error wide" translate="no">{{ l.reason }}</span>
+        {% elif l.next_action %}<span class="muted wide" translate="no">{{ l.next_action }}</span>{% endif %}
+      </a>{% endfor %}</div>{% endif %}
   </section>
   {% endfor %}
 </div>

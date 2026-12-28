@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ o.title }} · Z12 PM{% endblock %}
+{% block top %}<a class="b" href="/obstacles">← Obstacles</a><div translate="no"><h1>{{ o.title }}</h1></div>
+<span class="badge {{ '' if o.active else 'badge-ok' }}">{{ o.status_label }}</span>
+  {% if o.stops_work and o.active %}<span class="badge badge-alert">arrête le travail</span>{% endif %}{% endblock %}
 {% block content %}
-<p class="muted"><a href="/obstacles">← Obstacles</a> · <a href="/projects/{{ o.project_id }}">{{ o.project_name }}</a></p>
-<h1>{{ o.title }}</h1>
-<p class="lead"><span class="badge {{ '' if o.active else 'badge-ok' }}">{{ o.status_label }}</span>
-  {% if o.stops_work and o.active %}<span class="badge badge-alert">arrête le travail</span>{% endif %}</p>
+<div class="flux y">
+<p><a href="/projects/{{ o.project_id }}" translate="no">{{ o.project_name }}</a></p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
 <section class="card">
   <div class="tiles">
     {% if o.active %}
-    <div class="tile {{ 'alert' if o.urgent else '' }}"><span class="big">{{ o.holder }}</span>{{ 'doit confirmer' if to_confirm else 'doit agir' }}, depuis {{ o.days_held }} j</div>
+    <div class="tile {{ 'alert' if o.urgent else '' }}"><span class="big" translate="no">{{ o.holder }}</span><span>{{ 'doit confirmer' if to_confirm else 'doit agir' }}, depuis {{ o.days_held }} j</span></div>
     {% else %}
     <div class="tile"><span class="big">{{ o.confirmed_by }}</span>a confirmé la fin</div>
     {% endif %}
@@ -50,8 +51,9 @@
     {% for e in history | reverse %}
     <li><strong>{{ e.label }}</strong>{% if e.step.value in ('reported', 'handed', 'returned', 'reopened') %} → {{ e.holder }}{% endif %}
       <span class="muted">par {{ e.author }}, {{ e.at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
-      {% if e.note %}<p>{{ e.note }}</p>{% endif %}</li>
+      {% if e.note %}<p translate="no">{{ e.note }}</p>{% endif %}</li>
     {% endfor %}
   </ol>
 </section>
+</div>
 {% endblock %}
