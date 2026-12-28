@@ -72,13 +72,16 @@ const choose = (row) => {
     gsap.from($$(".tete > :not(.hero), .cote > *, .apres", next), { opacity: 0.01, y: 10, duration: 0.35, delay: 0.12,
       stagger: 0.035, ease: "power2.out", clearProps: "transform,opacity" });
   }
-  if (innerWidth < 1000) next.scrollIntoView({ behavior: moving ? "smooth" : "auto", block: "start" });
 };
 rows.forEach((row, i) => {
-  row.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); choose(row); });
+  // Premier clic : l'aperçu à droite. Deuxième clic, « Ouvrir » ou téléphone : le projet.
+  row.addEventListener("click", (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest(".o") || innerWidth < 1000 || row.hasAttribute("aria-current")) return;
+    e.preventDefault(); choose(row);
+  });
   row.addEventListener("keydown", (e) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], to = step && rows[i + step];
-    if (to) { e.preventDefault(); to.focus(); choose(to); }
+    if (to) { e.preventDefault(); $(".choix", to).focus(); choose(to); }
   });
 });
 $("#cherche")?.addEventListener("input", (e) => {
@@ -110,7 +113,7 @@ const show = (animate) => {
   // Le navigateur défile vers l'ancre; la section doit s'ouvrir par le haut.
   const top = () => { scrollTo(0, 0); $(".sec").scrollTop = 0; };
   top(); requestAnimationFrame(top);
-  if (id === "rapport") { enter(".bento > *", { y: 16 }); dial($("#rapport")); grow(".mini-g i"); }
+  if (id === "rapport") { enter(".bento > *", { y: 16 }); enter(".bilan li", { y: 8 }); dial($("#rapport")); grow(".mini-g i"); }
   else if (animate) enter(`#${id} .ac, #${id} tbody tr, #${id} .g-row, #${id} form`, { duration: 0.32 });
   if (id === "gantt") grow(".g-bar");
 };

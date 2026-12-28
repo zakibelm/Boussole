@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 {% import "_charts.html" as charts %}
 {% block title %}Gantt · Z12 PM{% endblock %}
-{% block top %}<h1>Gantt</h1>{% endblock %}
-{% block content %}<section class="page y">{{ charts.gantt(gantt, 'projet(s)') }}</section>{% endblock %}
+{% block top %}<h1>Gantt de tous les projets</h1>{% endblock %}
+{% block content %}<section class="page y"><p class="muted aide">Touche un projet pour ouvrir son Gantt.</p>{{ charts.gantt(gantt, 'projet(s)') }}</section>{% endblock %}

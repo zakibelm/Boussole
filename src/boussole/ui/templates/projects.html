@@ -17,8 +17,20 @@
 </div>
 <div class="duo">
   <div class="liste y">
+    {% for l in overview.lines %}
+    {% if loop.changed(l.health.value) %}<h3>{{ l.health.value | capitalize }}</h3>{% endif %}
+    <div class="pl" data-p="{{ l.project.id }}"{% if loop.first %} aria-current="true"{% endif %}>
+      <a class="choix" href="/projects/{{ l.project.id }}">
+        <span class="an" data-flip-id="ring-{{ l.project.id }}">{{ charts.ring(l.board, 14) }}</span>
+        <span><b translate="no">{{ l.project.name }}</b><small translate="no">{{ l.reason if l.health.name in ('BLOCKED', 'LATE', 'WATCH') else l.next_action or '' }}</small></span>
+        <span class="num"><b>{{ l.board.progress_pct ~ ' %' if l.board.progress_pct is not none else 'manquant' }}</b><small>reste {{ l.board.tasks_left }}</small></span>
+      </a>
+      <a class="o" href="/projects/{{ l.project.id }}" aria-label="Ouvrir le projet {{ l.project.name }}" translate="no"><span translate="yes">Ouvrir</span></a>
+    </div>
+    {% endfor %}
+    <p class="muted rien" hidden>Aucun projet à ce nom.</p>
     {% if overview.urgent or upcoming %}
-    <details class="rappels"{% if overview.urgent %} open{% endif %}>
+    <details class="rappels">
       <summary><span>Urgent</span> · {{ overview.urgent | length }}{% if upcoming %}, <span>Échéances</span> · {{ upcoming | length }}{% endif %}</summary>
       <ul>
         {% for u in overview.urgent %}<li><a href="{{ u.url }}" translate="no">{{ u.title }}</a> <span class="muted"><span translate="no">{{ u.project_name }}</span>, <span>{{ u.needed }}</span>{% if u.due %}, <span class="date">{{ u.due }}</span>{% endif %}</span></li>{% endfor %}
@@ -26,15 +38,6 @@
       </ul>
     </details>
     {% endif %}
-    {% for l in overview.lines %}
-    {% if loop.changed(l.health.value) %}<h3>{{ l.health.value | capitalize }}</h3>{% endif %}
-    <a class="pl" href="/projects/{{ l.project.id }}" data-p="{{ l.project.id }}"{% if loop.first %} aria-current="true"{% endif %}>
-      <span class="an" data-flip-id="ring-{{ l.project.id }}">{{ charts.ring(l.board, 14) }}</span>
-      <span><b translate="no">{{ l.project.name }}</b><small translate="no">{{ l.reason if l.health.name in ('BLOCKED', 'LATE', 'WATCH') else l.next_action or '' }}</small></span>
-      <span class="num"><b>{{ l.board.progress_pct ~ ' %' if l.board.progress_pct is not none else 'manquant' }}</b><small>reste {{ l.board.tasks_left }}</small></span>
-    </a>
-    {% endfor %}
-    <p class="muted rien" hidden>Aucun projet à ce nom.</p>
   </div>
   <div class="volets">
     {% for l in overview.lines %}
