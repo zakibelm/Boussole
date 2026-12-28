@@ -1,74 +1,69 @@
 {% extends "base.html" %}
 {% import "_charts.html" as charts %}
 {% block title %}Projets · Z12 PM{% endblock %}
+{% macro spent(b) %}{{ b.budget_actual_cad | cad if b.has_costs else '—' }}{% endmacro %}
+{% macro worked(b) %}{{ b.hours_spent | hours if b.hours_spent else '—' }}{% endmacro %}
+{% block top %}<h1>Projets</h1>
+<div class="end">{% if overview.lines %}<input id="cherche" type="search" placeholder="Chercher un projet" aria-label="Chercher un projet">{% endif %}<button type="button" class="b primary" data-dialog="nouveau">Nouveau projet</button></div>{% endblock %}
 {% block content %}
-<h1>Projets</h1>
-<p class="lead">L'état de chaque projet, calculé à partir des données saisies.</p>
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if overview.lines %}
-<section class="card">
-  <h2>Vue d'ensemble</h2>
-  <div class="tiles">
-    <div class="tile"><span class="big">{{ overview.lines | length }}</span>projets</div>
-    <div class="tile {{ 'alert' if overview.in_trouble else '' }}"><span class="big">{{ overview.in_trouble }}</span>bloqués ou en retard</div>
-    <div class="tile"><span class="big"><a href="/obstacles">{{ overview.obstacles_open }}</a></span>obstacles en cours</div>
-    <div class="tile"><span class="big"><a href="/kanban">{{ overview.actions_open }}</a></span>actions à faire ou en cours</div>
-    <div class="tile"><span class="big"><a href="/costs">{{ overview.actual_cad | cad }}</a></span>coût réel saisi{% if overview.budget_pct is not none %}, {{ overview.budget_pct }} % du prévu{% endif %}{% if overview.without_budget %} ({{ overview.without_budget }} projet(s) sans prévu){% endif %}</div>
-  </div>
-</section>
-
-<section class="card">
-  <h2>Urgent</h2>
-  {% if overview.urgent %}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Quoi</th><th>Projet</th><th>Attendu</th><th>Depuis</th><th>Requis le</th><th>Montant</th></tr></thead>
-    <tbody>
-    {% for u in overview.urgent %}
-      <tr><td><a href="{{ u.url }}">{{ u.title }}</a></td><td>{{ u.project_name }}</td><td>{{ u.needed }}</td>
-          <td>{{ u.since_days ~ ' j' if u.since_days is not none else '—' }}</td>
-          <td class="date">{{ u.due or '—' }}</td><td>{{ u.amount_cad | cad if u.amount_cad is not none else '—' }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}<p class="muted">Rien d'urgent.</p>{% endif %}
-</section>
-{% endif %}
-
-{% if upcoming %}
-<section class="card">
-  <h2>Échéances : en retard et deux prochaines semaines</h2>
-  <ul>{% for t in upcoming %}<li>{{ t.due_date }} · <a href="/projects/{{ t.project_id }}#kanban">{{ t.project_name }}</a> : {{ t.title }}{% if t.is_late(today) %} <span class="badge badge-alert">en retard</span>{% endif %}</li>{% endfor %}</ul>
-</section>
-{% endif %}
-
-<section class="card">
-  <h2>Mes projets</h2>
-  <ul class="legend">{% for v, n in charts.status_names.items() %}<li><i class="s-{{ v }}"></i>{{ n }}</li>{% endfor %}</ul>
-  {% if overview.lines %}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Projet</th><th>État</th><th>Pourquoi</th><th>Avancement</th><th>Prochaine action</th><th>Dépensé</th><th>Temps</th></tr></thead>
-    <tbody>
+<div class="cinq verre">
+  <span><b class="n">{{ overview.lines | length }}</b><span>projets</span></span>
+  <a href="/obstacles" class="{{ 'alert' if overview.in_trouble else '' }}"><b class="n">{{ overview.in_trouble }}</b><span>bloqués ou en retard</span></a>
+  <a href="/kanban"><b class="n">{{ overview.actions_open }}</b><span>actions restantes</span></a>
+  <a href="/costs"><b class="n">{{ overview.actual_cad | cad }}</b><span>dépensés</span></a>
+  <span><b class="n">{{ overview.lines | sum(attribute='board.hours_spent') | hours }}</b><span>investies</span></span>
+</div>
+<div class="duo">
+  <div class="liste y">
     {% for l in overview.lines %}
-      <tr><td><a href="/projects/{{ l.project.id }}">{{ l.project.name }}</a></td>
-          <td><span class="badge {{ 'badge-alert' if l.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if l.health.name == 'FINISHED' else '' }}">{{ l.health.value }}</span></td>
-          <td>{{ l.reason }}</td>
-          <td class="date">{% if l.board.progress_pct is not none %}{{ charts.segments(l.board) }}{{ l.board.progress_pct }} % ({{ l.board.tasks_done }} / {{ l.board.tasks_kept }}){% else %}manquant{% endif %}</td>
-          <td>{{ l.next_action or '—' }}</td>
-          <td class="date">{{ l.board.budget_actual_cad | cad if l.board.has_costs else 'manquant' }}</td>
-          <td class="date">{{ l.board.hours_spent | hours if l.board.hours_spent else 'manquant' }}</td></tr>
+    {% if loop.changed(l.health.value) %}<h3>{{ l.health.value | capitalize }}</h3>{% endif %}
+    <div class="pl" data-p="{{ l.project.id }}"{% if loop.first %} aria-current="true"{% endif %}>
+      <a class="choix" href="/projects/{{ l.project.id }}">
+        <span class="an" data-flip-id="ring-{{ l.project.id }}">{{ charts.ring(l.board, 14) }}</span>
+        <span><b translate="no">{{ l.project.name }}</b><small translate="no">{{ l.reason if l.health.name in ('BLOCKED', 'LATE', 'WATCH') else l.next_action or '' }}</small></span>
+        <span class="num"><b>{{ l.board.progress_pct ~ ' %' if l.board.progress_pct is not none else 'manquant' }}</b><small>reste {{ l.board.tasks_left }}</small></span>
+      </a>
+      <a class="o" href="/projects/{{ l.project.id }}" aria-label="Ouvrir le projet {{ l.project.name }}" translate="no"><span translate="yes">Ouvrir</span></a>
+    </div>
     {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}<p class="muted">Aucun projet pour l'instant.</p>{% endif %}
-</section>
-
-<section class="card">
-  <h2>Nouveau projet</h2>
+    <p class="muted rien" hidden>Aucun projet à ce nom.</p>
+    {% if overview.urgent or upcoming %}
+    <details class="rappels">
+      <summary><span>Urgent</span> · {{ overview.urgent | length }}{% if upcoming %}, <span>Échéances</span> · {{ upcoming | length }}{% endif %}</summary>
+      <ul>
+        {% for u in overview.urgent %}<li><a href="{{ u.url }}" translate="no">{{ u.title }}</a> <span class="muted"><span translate="no">{{ u.project_name }}</span>, <span>{{ u.needed }}</span>{% if u.due %}, <span class="date">{{ u.due }}</span>{% endif %}</span></li>{% endfor %}
+        {% for t in upcoming %}<li><a href="/projects/{{ t.project_id }}#kanban" translate="no">{{ t.title }}</a> <span class="muted"><span translate="no">{{ t.project_name }}</span>, <span class="date">{{ t.due_date }}</span></span>{% if t.is_late(today) %} <span class="badge badge-alert">en retard</span>{% endif %}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+  <div class="volets">
+    {% for l in overview.lines %}
+    <section class="volet verre" id="volet-{{ l.project.id }}"{% if not loop.first %} hidden{% endif %}>
+      <div class="deg tete">
+        <div class="row"><h2 translate="no">{{ l.project.name }}</h2>{{ charts.state(l) }}</div>
+        <div class="hero">{{ charts.dial(l.board, l.project.id) }}
+          <div class="cote"><div><b class="n">{{ l.board.tasks_left }}</b><span>restantes</span></div><div><b class="n">{{ worked(l.board) }}</b><span>investies</span></div><div><b class="n">{{ spent(l.board) }}</b><span>dépensés</span></div></div></div>
+        {{ charts.legend(l.board) }}
+        {% if l.health.name in ('BLOCKED', 'LATE', 'WATCH') %}<p class="alerte" translate="no">{{ l.reason }}</p>{% endif %}
+        {{ charts.next_action(l) }}
+      </div>
+      <div class="apres y"><h3>Reste à faire</h3><ul class="reste">
+        {% for t in open_tasks.get(l.project.id, []) if t.title != l.next_action %}<li><i class="s-{{ t.status.value }}"></i><span translate="no">{{ t.title }}</span></li>{% else %}<li class="muted">Rien d'autre</li>{% endfor %}</ul></div>
+      <a class="b primary" href="/projects/{{ l.project.id }}">Ouvrir le projet</a>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% else %}<div class="card"><p class="muted">Aucun projet pour l'instant.</p></div>{% endif %}
+<dialog id="nouveau">
   <form method="post" action="/projects">
-    <p><input type="text" name="name" required maxlength="200" placeholder="Nom du projet" aria-label="Nom du projet" style="width:100%"></p>
-    <p><textarea class="short" name="description" rows="3" aria-label="Description du projet" placeholder="Où en est le projet, en quelques mots"></textarea></p>
-    <button class="primary" type="submit">Créer</button>
+    <h2>Nouveau projet</h2>
+    <label><span>Nom du projet</span><input type="text" name="name" required maxlength="200"></label>
+    <label><span>Description</span><textarea class="short" name="description" rows="4" placeholder="Où en est le projet, en quelques mots"></textarea></label>
+    <div class="row"><button class="primary" type="submit">Créer</button><button type="button" data-close>Annuler</button></div>
   </form>
-</section>
+</dialog>
 {% endblock %}

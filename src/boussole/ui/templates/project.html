@@ -2,128 +2,128 @@
 {% import "_charts.html" as charts %}
 {% from "_board.html" import board as kanban %}
 {% block title %}{{ project.name }} · Z12 PM{% endblock %}
+{% macro tile(id, name) %}<section class="tu verre t-{{ id }}"><header><h2>{{ name }}</h2><a class="o" href="#{{ id }}">Ouvrir</a></header>{{ caller() }}</section>{% endmacro %}
+{% block top %}<a class="b" href="/projects">← Projets</a><div translate="no"><h1>{{ project.name }}</h1></div>{{ charts.state(line) }}
+<div class="end"><button type="button" class="b" onclick="window.print()">Imprimer</button></div>{% endblock %}
 {% block content %}
-<p class="muted"><a href="/kanban">← Kanban des projets</a></p>
-<h1>{{ project.name }}</h1>
-<p class="lead"><span class="badge {{ 'badge-alert' if line.health.name in ('BLOCKED', 'LATE') else 'badge-ok' if line.health.name == 'FINISHED' else '' }}">{{ line.health.value }}</span> {{ line.reason }}</p>
 {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<nav class="on verre" id="onglets" aria-label="Sections du projet">{% for id, name in [('rapport', 'Rapport'), ('kanban', 'Actions'), ('gantt', 'Gantt'), ('blocages', 'Ce qui bloque'), ('couts', 'Dépenses'), ('temps', 'Temps'), ('modifier', 'Modifier')] %}<a href="#{{ id }}">{{ name }}</a>{% endfor %}</nav>
 
-<section class="card">
-  <h2>Rapport du projet, au {{ today }}</h2>
-  <div class="answer-md">{{ (project.description or 'Aucune description.') | md }}</div>
-  <div class="tiles" style="margin-top:14px">
-    <div class="tile"><span class="big">{{ board.progress_pct ~ ' %' if board.progress_pct is not none else '—' }}</span>avancement</div>
-    <div class="tile"><span class="big">{{ board.tasks_done }}</span>action(s) faite(s)</div>
-    <div class="tile"><span class="big">{{ board.tasks_left }}</span>action(s) restante(s)</div>
-    <div class="tile {{ 'alert' if board.tasks_overdue else '' }}"><span class="big">{{ board.tasks_overdue }}</span>en retard</div>
-    <div class="tile"><span class="big"><a href="#couts">{{ board.budget_actual_cad | cad if board.has_costs else 'manquant' }}</a></span>dépensé{% if board.budget_consumed_pct is not none %}, {{ board.budget_consumed_pct }} % du prévu{% endif %}</div>
-    <div class="tile"><span class="big"><a href="#temps">{{ board.hours_spent | hours if board.hours_spent else 'manquant' }}</a></span>investies</div>
-    <div class="tile"><span class="big">{{ ((today - started).days + 1) ~ ' j' if started else 'manquant' }}</span>{{ 'depuis la première action datée, le ' ~ started if started else 'durée' }}</div>
+<section class="volet-p bento" id="rapport" aria-label="Rapport du projet">
+  <div class="deg tete y">
+    {{ charts.dial(board) }}{{ charts.legend(board) }}
+    <div class="desc" translate="no">{{ (project.description or 'Aucune description.') | md }}</div>
+    {% if line.health.name in ('BLOCKED', 'LATE', 'WATCH') %}<p class="alerte" translate="no">{{ line.reason }}</p>{% endif %}
+    {% if board.deliverables_total %}<p><span>Livrables terminés :</span> {{ board.deliverables_done }} / {{ board.deliverables_total }}</p>{% endif %}
+    {% if board.top_risks %}<div><h3>Risques critiques</h3><ul>{% for r in board.top_risks %}<li><span translate="no">{{ r.title }}</span> <span class="badge">{{ r.score }}</span></li>{% endfor %}</ul></div>{% endif %}
+    {{ charts.next_action(line) }}
   </div>
-  {% if board.tasks_kept %}<div style="margin-top:16px">{{ charts.segments(board, legend=true) }}</div>{% endif %}
-  {% if line.next_action %}<p>Prochaine action : <strong>{{ line.next_action }}</strong></p>{% endif %}
-  {% if board.deliverables_total %}<p>Livrables terminés : {{ board.deliverables_done }} / {{ board.deliverables_total }}</p>{% endif %}
-  <button type="button" class="no-print" onclick="window.print()">Imprimer ou enregistrer en PDF</button>
-  {% if board.top_risks %}
-  <h3>Risques critiques (probabilité × impact ≥ 15)</h3>
-  <ul>{% for r in board.top_risks %}<li>{{ r.title }} <span class="badge">{{ r.score }}</span></li>{% endfor %}</ul>
-  {% endif %}
+  {% set groups = {} %}{% for c in columns %}{% set _ = groups.update({c.status.value: c.tasks}) %}{% endfor %}
+  <section class="tu verre t-fait"><header><h2><span>Fait</span> · {{ groups.done | length }}</h2><a class="o" href="#kanban">Actions</a></header>
+    <ul class="bilan y">{% for t in groups.done %}<li><i class="s-done"></i><span translate="no">{{ t.title }}</span><small>{% if t.done_date %}Fait le {{ t.done_date }}{% endif %}</small></li>
+    {% else %}<li class="muted">Rien de fait pour l'instant.</li>{% endfor %}</ul></section>
+  <section class="tu verre t-reste"><header><h2><span>Pas encore fait</span> · {{ groups.in_progress | length + groups.waiting | length + groups.todo | length }}</h2><a class="o" href="#kanban">Actions</a></header>
+    <ul class="bilan y">{% for c in columns if c.status.value in ('in_progress', 'waiting', 'todo') %}{% for t in c.tasks %}<li><i class="s-{{ c.status.value }}"></i><span translate="no">{{ t.title }}</span><small>{% if t.is_late(today) %}<span class="error">en retard</span>{% else %}<span>{{ c.label }}</span>{% endif %}{% if t.due_date %}, <span class="date">{{ t.due_date }}</span>{% endif %}</small></li>{% endfor %}{% endfor %}
+    {% if not (groups.in_progress or groups.waiting or groups.todo) %}<li class="muted">Rien à faire</li>{% endif %}</ul></section>
+  {% call tile('couts', 'Dépenses') %}<p class="n gros">{{ board.budget_actual_cad | cad if board.has_costs else 'manquant' }}</p>{% if board.budget_consumed_pct is not none %}<p class="muted">{{ board.budget_consumed_pct }} % du prévu</p>{% endif %}{% if costs %}<p class="muted" translate="no">{{ costs[0].label }}</p>{% endif %}{% endcall %}
+  {% call tile('temps', 'Temps') %}<p class="n gros">{{ board.hours_spent | hours if board.hours_spent else 'manquant' }}</p>{% if started %}<p class="muted">{{ (today - started).days + 1 }} j depuis la première action datée</p>{% endif %}{% if times %}<p class="muted" translate="no">{{ times[0].note }}</p>{% endif %}{% endcall %}
+  {% call tile('gantt', 'Gantt') %}{{ charts.mini_gantt(gantt) }}{% if gantt.ticks %}<p class="muted date">{{ gantt.ticks[0].label }} au {{ gantt.ticks[-1].label }}</p>{% endif %}{% endcall %}
 </section>
 
-<section class="card" id="kanban">
-  <h2>Actions : à faire, en cours, en attente et faites</h2>
-  {{ kanban(columns, today) }}
+<div class="pj">
+<div class="sec y">
+<section class="volet-p" id="kanban">
+  <h2 class="papier">Actions</h2>
   <form method="post" action="/kanban" class="row">
     <input type="hidden" name="project_id" value="{{ project.id }}">
-    <input type="text" name="title" required maxlength="300" placeholder="Nouvelle action à faire" value="{{ draft or '' }}" aria-label="Nouvelle action à faire" style="flex:1; min-width:220px">
+    <input type="text" name="title" required maxlength="300" placeholder="Nouvelle action à faire" value="{{ draft or '' }}" aria-label="Nouvelle action à faire" class="gd">
     <input type="date" name="due" aria-label="Pour quand (facultatif)">
     <button class="primary" type="submit">Ajouter</button>
   </form>
+  {{ kanban(columns, today) }}
 </section>
 
-<section class="card">
+<section class="volet-p" id="blocages">
   <h2>Ce qui bloque</h2>
   {% if obstacles %}
-  <ul>{% for o in obstacles %}<li><a href="/obstacles/{{ o.id }}">{{ o.title }}</a> : chez {{ o.holder }} depuis {{ o.days_held }} j
+  <ul>{% for o in obstacles %}<li><a href="/obstacles/{{ o.id }}" translate="no">{{ o.title }}</a> : <span translate="no">{{ o.holder }}</span>, <span>depuis {{ o.days_held }} j</span>
     {% if o.stops_work %}<span class="badge badge-alert">arrête le travail</span>{% endif %}
     {% if o.status.value == 'to_confirm' %}<span class="badge">à confirmer</span>{% endif %}</li>{% endfor %}</ul>
   {% else %}<p class="muted">Aucun obstacle en cours.</p>{% endif %}
-  <p><a href="/obstacles?project={{ project.id }}#nouveau">Signaler un obstacle</a></p>
+  <p><a class="b" href="/obstacles?project={{ project.id }}#nouveau">Signaler un obstacle</a></p>
 </section>
 
-<section class="card" id="couts">
+<section class="volet-p" id="couts">
   <h2>Dépenses</h2>
   {% if costs %}
   <div class="table-wrap"><table>
     <thead><tr><th>Dépense</th><th>Prévu</th><th>Réel</th><th></th></tr></thead>
     <tbody>{% for c in costs %}
-      <tr><td>{{ c.label }}{% if c.over %} <span class="badge badge-alert">dépassé</span>{% endif %}</td>
+      <tr><td><span translate="no">{{ c.label }}</span>{% if c.over %} <span class="badge badge-alert">dépassé</span>{% endif %}</td>
         <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="planned" value="{{ c.planned_cad }}" aria-label="Prévu : {{ c.label }}" size="9"></td>
         <td><input form="cost-{{ c.id }}" type="text" inputmode="decimal" name="actual" value="{{ c.actual_cad }}" aria-label="Réel : {{ c.label }}" size="9"></td>
         <td class="date"><form id="cost-{{ c.id }}" method="post" action="/costs/{{ c.id }}"><button type="submit" name="step" value="update">Enregistrer</button>
-          <button class="danger" type="submit" name="step" value="remove" onclick="return confirm('Supprimer cette dépense ?')">Supprimer</button></form></td></tr>
+          <button class="danger" type="submit" name="step" value="remove" onclick="return ask('Supprimer cette dépense ?')">Supprimer</button></form></td></tr>
     {% endfor %}
       <tr><td><strong>Total</strong></td><td><strong>{{ board.budget_planned_cad | cad }}</strong></td><td><strong>{{ board.budget_actual_cad | cad }}</strong></td><td></td></tr>
     </tbody></table></div>
   {% else %}<p class="muted">Aucune dépense saisie.</p>{% endif %}
-  <form method="post" action="/projects/{{ project.id }}/costs" class="row" style="margin-top:12px">
-    <input type="text" name="label" required maxlength="120" placeholder="Nouvelle dépense" aria-label="Nouvelle dépense" style="flex:1; min-width:180px">
+  <form method="post" action="/projects/{{ project.id }}/costs" class="row">
+    <input type="text" name="label" required maxlength="120" placeholder="Nouvelle dépense" aria-label="Nouvelle dépense" class="gd">
     <input type="text" inputmode="decimal" name="planned" placeholder="Prévu ($)" aria-label="Prévu en dollars" size="10">
     <input type="text" inputmode="decimal" name="actual" placeholder="Réel ($)" aria-label="Réel en dollars" size="10">
     <button class="primary" type="submit">Ajouter</button>
   </form>
 </section>
 
-<section class="card" id="temps">
+<section class="volet-p" id="temps">
   <h2>Temps investi</h2>
   {% if times %}
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>À quoi</th><th>Heures</th><th></th></tr></thead>
     <tbody>{% for x in times %}
-      <tr><td class="date">{{ x.spent_on }}</td><td>{{ x.note }}</td><td class="date">{{ x.hours | hours }}</td>
-        <td><form method="post" action="/time/{{ x.id }}/remove"><button class="danger" type="submit" onclick="return confirm('Supprimer ce temps ?')" aria-label="Supprimer : {{ x.note }}">Supprimer</button></form></td></tr>
+      <tr><td class="date">{{ x.spent_on }}</td><td translate="no">{{ x.note }}</td><td class="date">{{ x.hours | hours }}</td>
+        <td><form method="post" action="/time/{{ x.id }}/remove"><button class="danger" type="submit" onclick="return ask('Supprimer ce temps ?')" aria-label="Supprimer : {{ x.note }}">Supprimer</button></form></td></tr>
     {% endfor %}
       <tr><td><strong>Total</strong></td><td></td><td class="date"><strong>{{ board.hours_spent | hours }}</strong></td><td></td></tr>
     </tbody></table></div>
   {% else %}<p class="muted">Aucun temps saisi.</p>{% endif %}
-  <form method="post" action="/projects/{{ project.id }}/time" class="row" style="margin-top:12px">
-    <input type="text" name="note" required maxlength="200" placeholder="À quoi le temps a servi" aria-label="À quoi le temps a servi" style="flex:1; min-width:180px">
+  <form method="post" action="/projects/{{ project.id }}/time" class="row">
+    <input type="text" name="note" required maxlength="200" placeholder="À quoi le temps a servi" aria-label="À quoi le temps a servi" class="gd">
     <input type="text" inputmode="decimal" name="hours" required placeholder="Heures" aria-label="Nombre d'heures" size="7">
     <input type="date" name="spent_on" aria-label="Date (aujourd'hui si vide)">
     <button class="primary" type="submit">Ajouter</button>
   </form>
 </section>
 
-<section class="card" id="gantt">
-  <h2>Gantt</h2>
+<section class="volet-p" id="gantt">
+  <h2>Gantt du projet</h2>
   {{ charts.gantt(gantt, 'action(s)') }}
-</section>
-
-<section class="card">
+  <p class="no-print"><a class="b" href="/gantt">Gantt de tous les projets</a></p>
   <h2>Actions terminées par semaine</h2>
   {{ charts.rhythm(weeks) }}
 </section>
 
-<section class="card no-print">
+<section class="volet-p no-print" id="modifier">
   <h2>Modifier le projet</h2>
-  <details>
-    <summary>Corriger le nom ou la description</summary>
-    <form method="post" action="/projects/{{ project.id }}/edit">
-      <p><input type="text" name="name" required maxlength="200" value="{{ project.name }}" aria-label="Nom du projet" style="width:100%"></p>
-      <p><textarea class="short" name="description" rows="4" aria-label="Description du projet">{{ project.description }}</textarea></p>
-      <button class="primary" type="submit">Enregistrer</button>
-    </form>
-  </details>
+  <form method="post" action="/projects/{{ project.id }}/edit">
+    <label><span>Nom du projet</span><input type="text" name="name" required maxlength="200" value="{{ project.name }}"></label>
+    <label><span>Description</span><textarea class="short" name="description" rows="5">{{ project.description }}</textarea></label>
+    <button class="primary" type="submit">Enregistrer</button>
+  </form>
   {% if can_remove %}
-  <details style="margin-top:10px">
+  <details>
     <summary class="error">Supprimer ce projet</summary>
     <p>Ses actions, obstacles, risques et budget seront effacés pour de bon.</p>
     <form method="post" action="/projects/{{ project.id }}/remove" class="row">
-      <input type="text" name="confirm_name" required placeholder="Écris le nom exact du projet" aria-label="Nom exact du projet, pour confirmer" style="flex:1; min-width:220px" autocomplete="off">
+      <input type="text" name="confirm_name" required placeholder="Écris le nom exact du projet" aria-label="Nom exact du projet, pour confirmer" class="gd" autocomplete="off">
       <button class="danger" type="submit">Supprimer pour de bon</button>
     </form>
   </details>
   {% endif %}
 </section>
+</div>
+<aside class="deg tete y no-print">{{ charts.dial(board) }}{{ charts.legend(board) }}{{ charts.next_action(line) }}</aside>
+</div>
 {% endblock %}

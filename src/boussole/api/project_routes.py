@@ -15,13 +15,14 @@ from fastapi.templating import Jinja2Templates
 from boussole.agents.answer import AnswerRefusedError, MissingApiKeyError
 from boussole.api.forms import signer
 from boussole.api.services import OBSERVER, Services
-from boussole.core.enums import Approach
+from boussole.core.enums import Approach, WorkStatus
 from boussole.platform.audit.log import MissingSigningKeyError
 from boussole.platform.llm_gateway.budget import BudgetExceededError
 from boussole.platform.llm_gateway.port import GatewayError
 from boussole.projects.assistant import DecisionRefusedError, ProjectAssistant, Signer
 from boussole.projects.lifecycle import ProjectRefusedError
 from boussole.projects.overview import build_overview
+from boussole.projects.tasks import TaskView
 from boussole.projects.timeline import first_day, rhythm, task_gantt, upcoming
 
 router = APIRouter(prefix="/projects")
@@ -170,11 +171,17 @@ def ask(
 
 def _projects(request: Request, **extra: Any) -> HTMLResponse:
     projects, today = assistant_for(request).projects, date.today()
+    tasks = projects.tasks.list()
+    open_tasks: dict[uuid.UUID, list[TaskView]] = {}
+    for task in tasks:
+        if task.status not in (WorkStatus.DONE, WorkStatus.CANCELLED):
+            open_tasks.setdefault(task.project_id, []).append(task)
     return render(
         request,
         "projects.html",
         overview=build_overview(projects, today),
-        upcoming=upcoming(projects.tasks.list(), today),
+        upcoming=upcoming(tasks, today),
+        open_tasks=open_tasks,
         today=today,
         **extra,
     )

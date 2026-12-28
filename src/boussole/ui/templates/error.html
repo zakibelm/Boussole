@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · Z12 PM{% endblock %}
+{% block top %}<h1>{{ title }}</h1>{% endblock %}
 {% block content %}
-<h1>{{ title }}</h1>
 <section class="card">
   <p class="error">{{ message }}</p>
   <p class="muted">Code {{ status }}. <a href="/projects">Retour aux projets</a></p>

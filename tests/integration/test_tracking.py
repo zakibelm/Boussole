@@ -140,7 +140,7 @@ def test_the_project_page_is_the_report(
     form = {"note": "Coffrage", "hours": "2,5", "spent_on": "2026-01-03"}
     assert "2,5 h" in client.post(f"{url}/time", data=form).text
     report = client.get(url).text
-    for part in ("Rapport du projet", "Béton", "2,5 h", "en retard", "restante(s)", "2026-01-01"):
+    for part in ("Rapport du projet", "Béton", "2,5 h", "en retard", "0 sur 1", "2026-01-01"):
         assert part in report
     assert (
         "Poser &lt;b&gt;" in report
