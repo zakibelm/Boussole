@@ -1,8 +1,5 @@
 {% extends "base.html" %}
 {% import "_charts.html" as charts %}
 {% block title %}Gantt · Z12 PM{% endblock %}
-{% block content %}
-<h1>Gantt</h1>
-<p class="lead">Chaque projet, de sa première date connue à sa dernière. Ouvre un projet pour voir ses actions.</p>
-<section class="card">{{ charts.gantt(gantt, 'projet(s)') }}</section>
-{% endblock %}
+{% block top %}<h1>Gantt</h1>{% endblock %}
+{% block content %}<section class="page y">{{ charts.gantt(gantt, 'projet(s)') }}</section>{% endblock %}
