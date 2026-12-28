@@ -21,10 +21,10 @@
   </div>
   {% set groups = {} %}{% for c in columns %}{% set _ = groups.update({c.status.value: c.tasks}) %}{% endfor %}
   <section class="tu verre t-fait"><header><h2><span>Fait</span> · {{ groups.done | length }}</h2><a class="o" href="#kanban">Actions</a></header>
-    <ul class="bilan y">{% for t in groups.done %}<li><i class="s-done"></i><span translate="no">{{ t.title }}</span><small>{% if t.done_date %}Fait le {{ t.done_date }}{% endif %}</small></li>
+    <ul class="bilan y">{% for t in groups.done %}<li><i class="s-done"></i><span translate="no">{{ t.title }}{% if t.member_name %} <em class="qui">{{ t.member_name }}</em>{% endif %}</span><small>{% if t.done_date %}Fait le {{ t.done_date }}{% endif %}</small></li>
     {% else %}<li class="muted">Rien de fait pour l'instant.</li>{% endfor %}</ul></section>
   <section class="tu verre t-reste"><header><h2><span>Pas encore fait</span> · {{ groups.in_progress | length + groups.waiting | length + groups.todo | length }}</h2><a class="o" href="#kanban">Actions</a></header>
-    <ul class="bilan y">{% for c in columns if c.status.value in ('in_progress', 'waiting', 'todo') %}{% for t in c.tasks %}<li><i class="s-{{ c.status.value }}"></i><span translate="no">{{ t.title }}</span><small>{% if t.is_late(today) %}<span class="error">en retard</span>{% else %}<span>{{ c.label }}</span>{% endif %}{% if t.due_date %}, <span class="date">{{ t.due_date }}</span>{% endif %}</small></li>{% endfor %}{% endfor %}
+    <ul class="bilan y">{% for c in columns if c.status.value in ('in_progress', 'waiting', 'todo') %}{% for t in c.tasks %}<li><i class="s-{{ c.status.value }}"></i><span translate="no">{{ t.title }}{% if t.member_name %} <em class="qui">{{ t.member_name }}</em>{% endif %}</span><small>{% if t.is_late(today) %}<span class="error">en retard</span>{% else %}<span>{{ c.label }}</span>{% endif %}{% if t.due_date %}, <span class="date">{{ t.due_date }}</span>{% endif %}</small></li>{% endfor %}{% endfor %}
     {% if not (groups.in_progress or groups.waiting or groups.todo) %}<li class="muted">Rien à faire</li>{% endif %}</ul></section>
   {% call tile('couts', 'Dépenses') %}<p class="n gros">{{ board.budget_actual_cad | cad if board.has_costs else 'manquant' }}</p>{% if board.budget_consumed_pct is not none %}<p class="muted">{{ board.budget_consumed_pct }} % du prévu</p>{% endif %}{% if costs %}<p class="muted" translate="no">{{ costs[0].label }}</p>{% endif %}{% endcall %}
   {% call tile('temps', 'Temps') %}<p class="n gros">{{ board.hours_spent | hours if board.hours_spent else 'manquant' }}</p>{% if started %}<p class="muted">{{ (today - started).days + 1 }} j depuis la première action datée</p>{% endif %}{% if times %}<p class="muted" translate="no">{{ times[0].note }}</p>{% endif %}{% endcall %}
@@ -41,7 +41,7 @@
     <input type="date" name="due" aria-label="Pour quand (facultatif)">
     <button class="primary" type="submit">Ajouter</button>
   </form>
-  {{ kanban(columns, today) }}
+  {{ kanban(columns, today, members) }}
 </section>
 
 <section class="volet-p" id="blocages">

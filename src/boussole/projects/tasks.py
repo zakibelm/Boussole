@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from boussole.core.enums import WorkStatus
-from boussole.core.models import Project, Task
+from boussole.core.models import Member, Project, Task
 from boussole.platform.guardrails.gate import ActionGate
 from boussole.platform.guardrails.policy import ActionRequest, Approval
 
@@ -39,6 +39,8 @@ class TaskView:
     due_date: date | None
     start_date: date | None = None
     done_date: date | None = None
+    member_id: uuid.UUID | None = None
+    member_name: str = ""
 
     @property
     def moves(self) -> tuple[tuple[WorkStatus, str], ...]:
@@ -90,7 +92,8 @@ class TaskRepository:
             if task is None:
                 raise KeyError(task_id)
             project = session.get_one(Project, task.project_id)
-            return _view(task, project.name)
+            member = session.get(Member, task.member_id) if task.member_id else None
+            return _view(task, project.name, member)
 
     def move(self, task_id: uuid.UUID, seen: WorkStatus, to: WorkStatus) -> None:
         """`seen` : la colonne affichée quand la personne a cliqué."""
@@ -118,14 +121,27 @@ class TaskRepository:
                 task.done_date = done
         return task_id
 
+    def assign(self, task_id: uuid.UUID, member_id: uuid.UUID | None) -> uuid.UUID:
+        with self._sessions.begin() as session:
+            if member_id is not None:
+                member = session.get(Member, member_id)
+                if member is None or not member.active:
+                    raise ValueError("Cette personne n'est plus dans l'équipe.")
+            session.get_one(Task, task_id).member_id = member_id
+        return task_id
+
     def list(self, project_id: uuid.UUID | None = None) -> list[TaskView]:
         """Les dates les plus proches d'abord, puis l'ordre de saisie."""
-        query = select(Task, Project.name).join(Project, Project.id == Task.project_id)
+        query = (
+            select(Task, Project.name, Member)
+            .join(Project, Project.id == Task.project_id)
+            .outerjoin(Member, Member.id == Task.member_id)
+        )
         if project_id is not None:
             query = query.where(Task.project_id == project_id)
         with self._sessions() as session:
             rows = session.execute(query.order_by(Task.created_at)).all()
-        views = [_view(task, name) for task, name in rows]
+        views = [_view(task, name, member) for task, name, member in rows]
         return sorted(views, key=lambda t: t.due_date or date.max)
 
     def board(self, project_id: uuid.UUID | None = None) -> tuple[Column, ...]:
@@ -183,6 +199,12 @@ class TaskDesk:
             task.project_id, by, task.status, lambda: self.tasks.plan(task_id, start, due, done)
         )
 
+    def assign(self, task_id: uuid.UUID, member_id: uuid.UUID | None, by: Approval) -> None:
+        task = self.tasks.get(task_id)
+        self._signed(
+            task.project_id, by, task.status, lambda: self.tasks.assign(task_id, member_id)
+        )
+
     def _signed(
         self,
         project_id: uuid.UUID,
@@ -210,7 +232,8 @@ def moves_from(status: WorkStatus) -> tuple[tuple[WorkStatus, str], ...]:
     return (*moves, (WorkStatus.CANCELLED, "Retirer du tableau"))
 
 
-def _view(task: Task, project_name: str) -> TaskView:
+def _view(task: Task, project_name: str, member: Member | None) -> TaskView:
+    name = f"{member.first_name} {member.last_name}".strip() or member.login if member else ""
     return TaskView(
         task.id,
         task.project_id,
@@ -220,4 +243,6 @@ def _view(task: Task, project_name: str) -> TaskView:
         task.due_date,
         task.start_date,
         task.done_date,
+        task.member_id,
+        name,
     )

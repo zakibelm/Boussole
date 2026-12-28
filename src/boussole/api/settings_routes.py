@@ -41,6 +41,7 @@ def _services(request: Request) -> Services:
 def _render(request: Request, name: str, **context: Any) -> HTMLResponse:
     templates: Jinja2Templates = request.app.state.templates
     context.setdefault("operator", _services(request).operator_for(request))
+    context.setdefault("accounts_on", _services(request).accounts is not None)
     return templates.TemplateResponse(request, name, context)
 
 

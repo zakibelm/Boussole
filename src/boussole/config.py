@@ -24,6 +24,7 @@ class AppConfig:
     allowed_origins: frozenset[str]
     trust_proxy_user: bool
     roles: tuple[tuple[str, str], ...]
+    accounts: bool = False
 
     @property
     def is_lightweight(self) -> bool:
@@ -57,6 +58,7 @@ def load_config() -> AppConfig:
         ),
         trust_proxy_user=os.environ.get("BOUSSOLE_TRUST_PROXY_USER", "") == "1",
         roles=_roles(os.environ.get("BOUSSOLE_ROLES", "")),
+        accounts=os.environ.get("BOUSSOLE_ACCOUNTS", "") == "1",
     )
 
 

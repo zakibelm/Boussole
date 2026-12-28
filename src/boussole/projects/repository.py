@@ -28,6 +28,7 @@ from boussole.projects.costs import CostRepository
 from boussole.projects.obstacles import ObstacleRepository
 from boussole.projects.tasks import COLUMNS, TaskRepository
 from boussole.projects.time_spent import TimeRepository
+from boussole.team.members import MemberRepository
 
 CRITICAL_RISK_SCORE = 15  # probabilité × impact, échelles de 1 à 5
 APPROACH_LABELS = {
@@ -166,6 +167,7 @@ class ProjectRepository:
         self.tasks = TaskRepository(sessions)
         self.costs = CostRepository(sessions)
         self.time = TimeRepository(sessions)
+        self.members = MemberRepository(sessions)
 
     def create(self, name: str, description: str) -> uuid.UUID:
         name = name.strip()

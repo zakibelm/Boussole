@@ -1,4 +1,4 @@
-{% macro board(columns, today) %}
+{% macro board(columns, today, members=()) %}
 <div class="kb">
   {% for c in columns %}
   <section class="kc" data-col="{{ c.status.value }}" aria-label="{{ c.label }}">
@@ -8,7 +8,12 @@
       <p translate="no">{{ t.title }}</p>
       {% if t.done_date %}<p class="muted">Fait le {{ t.done_date }}</p>
       {% elif t.due_date %}<p class="muted">{{ 'En retard, prévu le' if t.is_late(today) else 'Pour le' }} {{ t.due_date }}</p>{% endif %}
+      {% if t.member_name %}<p class="muted resp"><span>Responsable :</span> <b translate="no">{{ t.member_name }}</b></p>{% endif %}
       <details class="plan"><summary>Modifier</summary>
+        {% if members %}<form method="post" action="/kanban/{{ t.id }}/responsable">
+          <label><span>Responsable</span><select name="member"><option value="">Personne</option>{% for m in members %}<option value="{{ m.id }}" translate="no"{% if m.id == t.member_id %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label>
+          <button type="submit">Confier</button>
+        </form>{% endif %}
         <form method="post" action="/kanban/{{ t.id }}" class="move">
           <input type="hidden" name="seen" value="{{ c.status.value }}">
           <label><span>Déplacer vers</span><select name="to">{% for to, label in t.moves %}<option value="{{ to.value }}">{{ label }}</option>{% endfor %}</select></label>

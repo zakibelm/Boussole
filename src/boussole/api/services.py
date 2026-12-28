@@ -35,6 +35,8 @@ from boussole.platform.secrets import OPENROUTER_KEY, KeyringSecretStore, Secret
 from boussole.platform.settings_store.repository import SettingsRepository, SqlUsageLedger
 from boussole.projects.assistant import ProjectAssistant
 from boussole.projects.repository import ProjectRepository
+from boussole.team.accounts import Accounts
+from boussole.team.members import MemberView
 
 MODELS_TTL_S = 3600
 # Durée pendant laquelle une proposition du raffineur peut être acceptée telle quelle
@@ -60,6 +62,8 @@ class Services:
     default_role: str = "pmo"
     audit: AuditLog | None = None
     task_cap_cad: Decimal | None = None
+    # Connexion par compte (ADR 0017); None : l'identité vient de nginx
+    accounts: Accounts | None = None
     _models_cache: tuple[float, tuple[ModelInfo, ...]] | None = field(default=None, repr=False)
     # Propositions de l'IA générées par ce serveur : (personne, agent) -> {empreinte: date}
     _proposals: dict[tuple[str, str], dict[str, float]] = field(default_factory=dict, repr=False)
@@ -102,16 +106,27 @@ class Services:
         )
 
     def operator_for(self, request: Request) -> str:
-        """Compte authentifié par nginx (en-tête posé par nginx, jamais par le client),
-        sinon l'opérateur configuré."""
+        """Compte connecté à l'application; sans comptes, celui authentifié par nginx (en-tête
+        posé par nginx, jamais par le client), sinon l'opérateur configuré."""
+        if self.accounts is not None:
+            member = self._member(request)
+            return member.login if member else ""
         user = request.headers.get("x-remote-user", "").strip()
         return user if self.trust_proxy_user and user else self.operator
 
     def role_for(self, request: Request) -> str:
         """Avec des comptes nginx, un compte sans rôle déclaré ne peut rien valider."""
+        if self.accounts is not None:
+            member = self._member(request)
+            return member.role.value if member else OBSERVER
         if not self.trust_proxy_user:
             return self.default_role
         return self.roles.get(self.operator_for(request), OBSERVER)
+
+    @staticmethod
+    def _member(request: Request) -> MemberView | None:
+        """Posé par `require_account` après lecture du cookie; X-Remote-User ne compte plus."""
+        return getattr(request.state, "member", None)
 
     def gateway(self) -> OpenRouterGateway | None:
         key = self.secrets.get(OPENROUTER_KEY)
@@ -173,6 +188,9 @@ def build_services(config: AppConfig) -> Services:
         roles=dict(config.roles),
         default_role=config.operator_role,
     )
+    if config.accounts:
+        https = any(o.startswith("https://") for o in config.allowed_origins)
+        services.accounts = Accounts(sessions, secure_cookie=https)
     services.audit = AuditLog(sessions, services.secrets)
     gate = ActionGate(load_policy(config.autonomy_path), catalog, services.audit)
     services.projects = ProjectAssistant(
